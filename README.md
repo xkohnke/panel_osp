@@ -6,7 +6,7 @@ Aplikacja przeglądarkowa do zarządzania jednostką Ochotniczej Straży Pożarn
 
 1. Zainstaluj [Node.js LTS](https://nodejs.org).
 2. Sklonuj to repozytorium na komputer jednostki.
-3. Kliknij dwukrotnie `start.bat`. Przy każdym uruchomieniu skrypt sprawdza zależności npm i aktualizuje je poleceniem `npm install`.
+3. Kliknij dwukrotnie `start.bat`. Przy każdym uruchomieniu skrypt instaluje zależności npm i aktualizuje je do nowszych zgodnych wersji.
 4. Przy pierwszym uruchomieniu ustaw nazwę jednostki i hasło szyfrujące dane. Przy kolejnych startach aplikacja prosi o to samo hasło.
 5. Jeśli na ekranie odblokowania nie znasz hasła, przywróć kopię `.ospbak` albo na komputerze jednostki wybierz **Rozpocznij od nowa**.
 6. Na innych urządzeniach w tej samej sieci otwórz **Adres dla innych urządzeń** pokazany w zakładce **Ustawienia**, np. `http://192.168.1.20:3780`.
