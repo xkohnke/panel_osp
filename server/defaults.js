@@ -39,6 +39,7 @@ function emptyState(unitName) {
     failures: [],
     settings: {
       backupPath: "",
+      lanHost: "",
       githubRepo: "xkohnke/panel_osp",
       githubBranch: "main",
       lastBackupAt: null,
