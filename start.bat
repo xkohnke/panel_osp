@@ -19,9 +19,24 @@ if errorlevel 1 (
 echo Sprawdzanie i aktualizacja zaleznosci npm...
 call npm install
 if errorlevel 1 (
-  echo Nie udalo sie sprawdzic albo zaktualizowac zaleznosci npm.
-  pause
-  exit /b 1
+  echo Nie udalo sie zainstalowac zaleznosci npm.
+  node -e "require('express'); require('multer'); require('qrcode')" >nul 2>nul
+  if errorlevel 1 (
+    pause
+    exit /b 1
+  )
+  echo Uruchamiam aplikacje z juz zainstalowanymi pakietami.
+)
+
+call npm update --no-save --no-package-lock
+if errorlevel 1 (
+  echo Nie udalo sie zaktualizowac zaleznosci npm.
+  node -e "require('express'); require('multer'); require('qrcode')" >nul 2>nul
+  if errorlevel 1 (
+    pause
+    exit /b 1
+  )
+  echo Uruchamiam aplikacje z juz zainstalowanymi pakietami.
 )
 
 node -e "require('express'); require('multer'); require('qrcode')" >nul 2>nul
