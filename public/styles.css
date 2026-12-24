@@ -67,6 +67,25 @@ a { color: var(--gold); }
   place-items: center;
   background: linear-gradient(180deg, var(--red-2), var(--red));
   font-weight: 800;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+
+img.brand-mark {
+  background: #2a211d;
+  padding: 0;
+}
+
+.logo-preview {
+  width: 96px;
+  height: 96px;
+  border-radius: 18px;
+  object-fit: cover;
+  background: #2a211d;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
 }
 
 h1, h2, h3, p { margin-top: 0; }

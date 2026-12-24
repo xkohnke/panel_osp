@@ -20,6 +20,7 @@ Jeśli Windows zapyta o zaporę, zezwól Node.js na dostęp do sieci prywatnej. 
 - Akcje ratowniczo-gaśnicze z uczestnikami
 - Inwentarz z numerem identyfikacyjnym, kodem QR i możliwością przypisania jednego przedmiotu wielu osobom
 - Zgłoszenia usterek z imieniem i nazwiskiem osoby zgłaszającej
+- Logo jednostki jako ikona aplikacji
 - Szyfrowane dane, pobieranie kopii, przywracanie z pliku i backup do wskazanego folderu
 - Aktualizacja jednym kliknięciem z repozytorium GitHub
 
@@ -31,6 +32,7 @@ Dane są zapisywane w zaszyfrowanym pliku `data/osp.vault`. Hasło nie jest prze
 
 W **Ustawieniach** można:
 
+- wgrać logo jednostki i ustawić je jako ikonę aplikacji
 - pobrać kopię zapasową
 - przywrócić dane z wcześniej zapisanego pliku
 - wskazać folder, do którego aplikacja zapisze backup

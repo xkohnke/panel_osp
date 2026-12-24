@@ -44,6 +44,8 @@ function emptyState(unitName) {
       githubBranch: "main",
       lastBackupAt: null,
       lastUpdateAt: null,
+      logo: "",
+      logoUpdatedAt: null,
     },
     counters: {
       member: 1,

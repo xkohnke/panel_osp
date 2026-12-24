@@ -52,6 +52,7 @@ class Store {
     this.ensureDir();
     this.state = emptyState(unitName);
     this.password = password;
+    this.normalizeSettings();
     this.writeMeta({ unitName: this.state.unitName });
     this.persist();
   }
@@ -64,7 +65,17 @@ class Store {
     this.state = decryptJson(buffer, password);
     this.password = password;
     this.normalizeAssignments();
+    this.normalizeSettings();
     this.writeMeta({ unitName: this.state.unitName });
+  }
+
+  normalizeSettings() {
+    if (!this.state) return;
+    if (!this.state.settings || typeof this.state.settings !== "object") {
+      this.state.settings = emptyState(this.state.unitName).settings;
+    }
+    if (typeof this.state.settings.logo !== "string") this.state.settings.logo = "";
+    if (!this.state.settings.logoUpdatedAt) this.state.settings.logoUpdatedAt = null;
   }
 
   normalizeAssignments() {
@@ -127,6 +138,7 @@ class Store {
     this.state = state;
     this.password = password;
     this.normalizeAssignments();
+    this.normalizeSettings();
     this.persist();
   }
 

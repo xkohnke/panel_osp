@@ -7,6 +7,12 @@ const os = require("os");
 const path = require("path");
 const { encryptJson, decryptJson } = require("../server/crypto");
 const { Store } = require("../server/store");
+const { detectImageMime } = require("../server/icon");
+
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64"
+);
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "osp-test-"));
 process.env.OSP_DATA_DIR = dataDir;
@@ -33,6 +39,13 @@ describe("crypto", () => {
     assert.notEqual(encrypted.toString("utf8").includes("tajnehaslo"), true);
     assert.deepEqual(decryptJson(encrypted, "tajnehaslo"), payload);
     assert.throws(() => decryptJson(encrypted, "zlehaslo"));
+  });
+});
+
+describe("icon", () => {
+  it("detects PNG image bytes", () => {
+    assert.equal(detectImageMime(TINY_PNG), "image/png");
+    assert.equal(detectImageMime(Buffer.from("not-an-image")), null);
   });
 });
 
@@ -208,5 +221,85 @@ describe("http api", () => {
     });
     assert.equal(result.response.status, 200);
     assert.equal(result.body.signature, undefined);
+  });
+
+  it("uses the unit logo as the application icon", async () => {
+    const before = await fetch("http://127.0.0.1:3791/app-icon");
+    assert.equal(before.status, 200);
+    assert.match(before.headers.get("content-type") || "", /image\/svg\+xml/);
+
+    const rejected = new FormData();
+    rejected.append("logo", new Blob(["not-an-image"], { type: "text/plain" }), "logo.txt");
+    const bad = await fetch("http://127.0.0.1:3791/api/settings/logo", {
+      method: "POST",
+      headers: { cookie },
+      body: rejected,
+    });
+    assert.equal(bad.status, 400);
+
+    const upload = new FormData();
+    upload.append("logo", new Blob([TINY_PNG], { type: "image/png" }), "logo.png");
+    const saved = await fetch("http://127.0.0.1:3791/api/settings/logo", {
+      method: "POST",
+      headers: { cookie },
+      body: upload,
+    });
+    assert.equal(saved.status, 200);
+    const savedBody = await saved.json();
+    assert.equal(savedBody.hasLogo, true);
+    assert.ok(savedBody.logoUpdatedAt);
+
+    const icon = await fetch("http://127.0.0.1:3791/app-icon");
+    assert.equal(icon.status, 200);
+    assert.equal(icon.headers.get("content-type"), "image/png");
+    const iconBytes = Buffer.from(await icon.arrayBuffer());
+    assert.equal(iconBytes.equals(TINY_PNG), true);
+
+    const favicon = await fetch("http://127.0.0.1:3791/favicon.ico");
+    assert.equal(favicon.headers.get("content-type"), "image/png");
+
+    const status = await json("/api/status");
+    assert.equal(status.body.hasLogo, true);
+
+    const manifest = await fetch("http://127.0.0.1:3791/manifest.webmanifest");
+    const manifestBody = await manifest.json();
+    assert.equal(manifestBody.icons[0].type, "image/png");
+
+    await json("/api/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const lockedIcon = await fetch("http://127.0.0.1:3791/app-icon");
+    assert.equal(lockedIcon.headers.get("content-type"), "image/png");
+    const lockedStatus = await json("/api/status");
+    assert.equal(lockedStatus.body.hasLogo, true);
+    assert.equal(lockedStatus.body.unlocked, false);
+
+    const unlocked = await json("/api/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "haslo1234" }),
+    });
+    cookie = cookieFrom(unlocked.response);
+
+    const backup = await fetch("http://127.0.0.1:3791/api/backup/download", { headers: { cookie } });
+    const backupBytes = Buffer.from(await backup.arrayBuffer());
+
+    const removed = await fetch("http://127.0.0.1:3791/api/settings/logo", {
+      method: "DELETE",
+      headers: { cookie },
+    });
+    assert.equal(removed.status, 200);
+    const defaultIcon = await fetch("http://127.0.0.1:3791/app-icon");
+    assert.match(defaultIcon.headers.get("content-type") || "", /image\/svg\+xml/);
+
+    const restoreBody = new FormData();
+    restoreBody.append("backup", new Blob([backupBytes]), "kopia.ospbak");
+    restoreBody.append("password", "haslo1234");
+    const restored = await fetch("http://127.0.0.1:3791/api/backup/restore", {
+      method: "POST",
+      headers: { cookie },
+      body: restoreBody,
+    });
+    assert.equal(restored.status, 200);
+    const restoredIcon = await fetch("http://127.0.0.1:3791/app-icon");
+    assert.equal(restoredIcon.headers.get("content-type"), "image/png");
   });
 });

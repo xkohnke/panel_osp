@@ -11,6 +11,14 @@ const { MEMBER_FUNCTIONS, INCIDENT_TYPES, PREDEFINED_TRAININGS } = require("./de
 const { publicBaseUrls, lanCandidates, qrBaseUrl, normalizeHost } = require("./network");
 const { writeBackupFile } = require("./backup");
 const update = require("./update");
+const {
+  detectImageMime,
+  writePublicIcon,
+  clearPublicIcon,
+  readPublicIcon,
+  syncPublicIconFromState,
+  defaultIcon,
+} = require("./icon");
 
 const ROOT = path.resolve(__dirname, "..");
 const DATA_DIR = process.env.OSP_DATA_DIR || path.join(ROOT, "data");
@@ -82,6 +90,25 @@ function syncInventoryAssignments(item, memberIds) {
   });
 }
 
+function currentAppIcon() {
+  return readPublicIcon(DATA_DIR) || defaultIcon();
+}
+
+function iconStatus() {
+  const icon = readPublicIcon(DATA_DIR);
+  return {
+    hasLogo: Boolean(icon),
+    logoUpdatedAt: icon ? icon.updatedAt : null,
+  };
+}
+
+function sendAppIcon(res) {
+  const icon = currentAppIcon();
+  res.setHeader("Content-Type", icon.mime);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(icon.buffer);
+}
+
 function currentQrBase(req) {
   return qrBaseUrl({
     port: PORT,
@@ -150,6 +177,7 @@ app.get("/api/status", (req, res) => {
     initialized: store.isInitialized(),
     unlocked: store.isUnlocked() && sessions.has(parseCookies(req.headers.cookie).osp_session),
     unitName: store.isUnlocked() ? store.state.unitName : meta.unitName,
+    ...iconStatus(),
     port: PORT,
     lanUrls: publicBaseUrls(PORT),
     functions: MEMBER_FUNCTIONS,
@@ -161,6 +189,7 @@ app.get("/api/status", (req, res) => {
 app.post("/api/setup", (req, res) => {
   try {
     store.setup(req.body.unitName, req.body.password);
+    clearPublicIcon(DATA_DIR);
     const token = createSession();
     res.setHeader("Set-Cookie", `osp_session=${token}; HttpOnly; Path=/; SameSite=Lax`);
     res.json({ ok: true, unitName: store.state.unitName });
@@ -172,6 +201,7 @@ app.post("/api/setup", (req, res) => {
 app.post("/api/unlock", (req, res) => {
   try {
     store.unlock(req.body.password);
+    syncPublicIconFromState(DATA_DIR, store.state);
     const token = createSession();
     res.setHeader("Set-Cookie", `osp_session=${token}; HttpOnly; Path=/; SameSite=Lax`);
     res.json({ ok: true, unitName: store.state.unitName });
@@ -597,10 +627,39 @@ app.put("/api/failures/:id", requireUnlock, (req, res) => {
   res.json(failure);
 });
 
+app.get(["/app-icon", "/favicon.ico"], (req, res) => {
+  sendAppIcon(res);
+});
+
+app.get("/manifest.webmanifest", (req, res) => {
+  const icon = currentAppIcon();
+  const meta = store.readMeta();
+  const unitName = store.isUnlocked() ? store.state.unitName : meta.unitName;
+  res.setHeader("Content-Type", "application/manifest+json");
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    name: unitName || "Panel OSP",
+    short_name: "OSP",
+    start_url: "/",
+    display: "standalone",
+    background_color: "#16110f",
+    theme_color: "#c4332a",
+    icons: [
+      {
+        src: `/app-icon?v=${encodeURIComponent(icon.updatedAt || "default")}`,
+        sizes: "192x192",
+        type: icon.mime,
+        purpose: "any",
+      },
+    ],
+  });
+});
+
 app.get("/api/settings", requireUnlock, (req, res) => {
   res.json({
     unitName: store.state.unitName,
     settings: store.state.settings,
+    ...iconStatus(),
     lanUrls: publicBaseUrls(PORT),
     lanCandidates: lanCandidates(),
     qrBaseUrl: currentQrBase(req),
@@ -620,6 +679,32 @@ app.put("/api/settings", requireUnlock, (req, res) => {
   } catch (error) {
     sendError(res, error);
   }
+});
+
+app.post("/api/settings/logo", requireUnlock, upload.single("logo"), (req, res) => {
+  try {
+    if (!req.file) throw new Error("Nie przesłano logo.");
+    const mime = detectImageMime(req.file.buffer);
+    if (!mime) {
+      throw new Error("Dozwolone są pliki JPG, PNG, WEBP lub GIF.");
+    }
+    const updatedAt = new Date().toISOString();
+    store.state.settings.logo = `data:${mime};base64,${req.file.buffer.toString("base64")}`;
+    store.state.settings.logoUpdatedAt = updatedAt;
+    store.persist();
+    writePublicIcon(DATA_DIR, req.file.buffer, mime, updatedAt);
+    res.json({ ok: true, ...iconStatus() });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+app.delete("/api/settings/logo", requireUnlock, (req, res) => {
+  store.state.settings.logo = "";
+  store.state.settings.logoUpdatedAt = null;
+  store.persist();
+  clearPublicIcon(DATA_DIR);
+  res.json({ ok: true, ...iconStatus() });
 });
 
 app.post("/api/settings/password", requireUnlock, (req, res) => {
@@ -654,6 +739,7 @@ app.post("/api/backup/restore", requireUnlock, upload.single("backup"), (req, re
     if (!req.file) throw new Error("Wybierz plik kopii zapasowej.");
     const password = req.body.password || store.password;
     store.importBackup(req.file.buffer, password);
+    syncPublicIconFromState(DATA_DIR, store.state);
     res.json({ ok: true, unitName: store.state.unitName });
   } catch (error) {
     sendError(res, error);
