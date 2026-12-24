@@ -12,6 +12,7 @@ const state = {
   selectedInventoryId: null,
   dashboard: null,
   settings: null,
+  updateStatus: null,
   equivalentEditorMode: "visual",
   equivalentDraftHtml: null,
   message: "",
@@ -176,6 +177,16 @@ async function loadInventory() {
 
 async function loadSettings() {
   state.settings = await api("/api/settings");
+  try {
+    state.updateStatus = await api("/api/update/status");
+  } catch (error) {
+    state.updateStatus = { latestError: error.message };
+  }
+}
+
+function versionText(version, commit) {
+  if (version && commit) return `${version} (${commit})`;
+  return version || commit || "nieznana";
 }
 
 function flashHtml() {
@@ -1264,6 +1275,10 @@ function renderSettings() {
       <section class="panel">
         <h2>Aktualizacja</h2>
         <p class="muted">Jednym kliknięciem pobiera najnowszą wersję z GitHuba i uruchamia aplikację ponownie. Dane jednostki zostają na miejscu.</p>
+        <div class="plain-item"><strong>Aktualna wersja</strong><div>${escapeHtml(versionText(state.updateStatus?.currentVersion, state.updateStatus?.currentCommit))}</div></div>
+        <div class="plain-item"><strong>Najnowsza wersja z GitHub</strong><div>${escapeHtml(state.updateStatus?.latestError ? "nie udało się sprawdzić" : versionText(state.updateStatus?.latestVersion, state.updateStatus?.latestCommit))}</div></div>
+        ${state.updateStatus?.latestError ? `<p class="muted">${escapeHtml(state.updateStatus.latestError)}</p>` : ""}
+        ${state.updateStatus?.updateAvailable ? `<p class="muted">Na GitHubie jest nowsza wersja aplikacji.</p>` : ""}
         <button class="btn" id="update-btn">Aktualizuj z GitHub</button>
       </section>
       <section class="panel">

@@ -803,14 +803,16 @@ app.post("/api/backup/restore", upload.single("backup"), (req, res) => {
 
 app.get("/api/update/status", requireUnlock, async (req, res) => {
   try {
-    const status = await update.gitStatus(update.repoRoot);
-    let remote = null;
+    const branch = store.state.settings.githubBranch || "main";
+    const repo = store.state.settings.githubRepo || "xkohnke/panel_osp";
+    const versions = await update.appVersionStatus(update.repoRoot, repo, branch);
+    let status = { branch: "", commit: versions.currentCommit, remote: "" };
     try {
-      remote = await update.checkForUpdate(update.repoRoot, store.state.settings.githubBranch || "main");
-    } catch (error) {
-      remote = { error: error.message };
+      status = await update.gitStatus(update.repoRoot);
+    } catch {
+      // Kopia z ZIP-a nie ma repozytorium Git, ale wersję z package.json nadal można pokazać.
     }
-    res.json({ ...status, remote, lastUpdateAt: store.state.settings.lastUpdateAt });
+    res.json({ ...status, ...versions, lastUpdateAt: store.state.settings.lastUpdateAt });
   } catch (error) {
     sendError(res, error, 500);
   }
