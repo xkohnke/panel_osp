@@ -8,7 +8,7 @@ const multer = require("multer");
 const QRCode = require("qrcode");
 const { Store } = require("./store");
 const { MEMBER_FUNCTIONS, INCIDENT_TYPES, PREDEFINED_TRAININGS } = require("./defaults");
-const { publicBaseUrls, preferredLanBase } = require("./network");
+const { publicBaseUrls, lanCandidates, qrBaseUrl, normalizeHost } = require("./network");
 const { writeBackupFile } = require("./backup");
 const update = require("./update");
 
@@ -79,6 +79,14 @@ function syncInventoryAssignments(item, memberIds) {
   store.state.members.forEach((member) => {
     member.equipmentIds = member.equipmentIds.filter((itemId) => itemId !== item.id);
     if (item.assignedMemberIds.includes(member.id)) member.equipmentIds.push(item.id);
+  });
+}
+
+function currentQrBase(req) {
+  return qrBaseUrl({
+    port: PORT,
+    configuredHost: store.isUnlocked() ? store.state.settings.lanHost : "",
+    requestHost: req && req.headers ? req.headers.host : "",
   });
 }
 
@@ -539,7 +547,7 @@ app.get("/api/inventory/:id/qr", requireUnlock, async (req, res) => {
       res.status(404).json({ error: "Nie znaleziono wyposażenia." });
       return;
     }
-    const url = `${preferredLanBase(PORT)}/e/${item.code}`;
+    const url = `${currentQrBase(req)}/e/${item.code}`;
     const png = await QRCode.toBuffer(url, { type: "png", width: 320, margin: 1 });
     res.setHeader("Content-Type", "image/png");
     res.send(png);
@@ -599,6 +607,8 @@ app.get("/api/settings", requireUnlock, (req, res) => {
     unitName: store.state.unitName,
     settings: store.state.settings,
     lanUrls: publicBaseUrls(PORT),
+    lanCandidates: lanCandidates(),
+    qrBaseUrl: currentQrBase(req),
     port: PORT,
   });
 });
@@ -607,6 +617,7 @@ app.put("/api/settings", requireUnlock, (req, res) => {
   try {
     if (req.body.unitName) store.state.unitName = String(req.body.unitName).trim();
     if (req.body.backupPath !== undefined) store.state.settings.backupPath = String(req.body.backupPath).trim();
+    if (req.body.lanHost !== undefined) store.state.settings.lanHost = normalizeHost(req.body.lanHost);
     if (req.body.githubRepo) store.state.settings.githubRepo = String(req.body.githubRepo).trim();
     if (req.body.githubBranch) store.state.settings.githubBranch = String(req.body.githubBranch).trim();
     store.persist();

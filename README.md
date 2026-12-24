@@ -9,6 +9,7 @@ Aplikacja przeglądarkowa do zarządzania jednostką Ochotniczej Straży Pożarn
 3. Kliknij dwukrotnie `start.bat`.
 4. Przy pierwszym uruchomieniu ustaw nazwę jednostki i hasło szyfrujące dane.
 5. Na innych urządzeniach w tej samej sieci otwórz adres LAN pokazany w zakładce **Ustawienia**, np. `http://192.168.1.20:3780`.
+6. Jeśli kod QR otwiera zły adres, w **Ustawieniach** wybierz właściwy adres używany w kodach QR.
 
 Jeśli Windows zapyta o zaporę, zezwól Node.js na dostęp do sieci prywatnej. Port domyślny to `3780`.
 

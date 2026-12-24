@@ -905,8 +905,9 @@ function inventoryCardHtml(item) {
         <h2>${escapeHtml(item.name)}</h2>
         <div class="muted">Numer identyfikacyjny: <strong>${escapeHtml(item.code)}</strong></div>
         <div class="muted">Na stanie: ${escapeHtml(itemAssigneeNames(item))}</div>
+        <div class="muted">Adres QR: ${escapeHtml((state.settings && state.settings.qrBaseUrl) || window.location.origin)}/e/${escapeHtml(item.code)}</div>
       </div>
-      <img class="qr" src="/api/inventory/${item.id}/qr" alt="Kod QR" />
+      <img class="qr" src="/api/inventory/${item.id}/qr?v=${encodeURIComponent((state.settings && state.settings.qrBaseUrl) || "")}" alt="Kod QR" />
     </div>
     <form id="item-form">
       <label>Nazwa</label><input name="name" value="${escapeHtml(item.name)}" />
@@ -1005,6 +1006,16 @@ function renderSettings() {
         <p class="muted">Otwórz jeden z adresów na telefonie lub tablecie podłączonym do tej samej sieci.</p>
         ${settings.lanUrls.map((url) => `<div class="plain-item"><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></div>`).join("")}
         <form id="unit-form">
+          <label>Adres używany w kodach QR</label>
+          <select name="lanHost">
+            <option value="">Automatycznie (najlepszy adres sieci lokalnej)</option>
+            ${(settings.lanCandidates || []).map((item) => `
+              <option value="${escapeHtml(item.address)}" ${settings.settings.lanHost === item.address ? "selected" : ""}>
+                ${escapeHtml(item.address)} (${escapeHtml(item.iface)})
+              </option>
+            `).join("")}
+          </select>
+          <p class="muted">Kody QR muszą wskazywać adres komputera w sieci lokalnej, a nie localhost ani kartę wirtualną.</p>
           <label>Nazwa jednostki</label>
           <input name="unitName" value="${escapeHtml(settings.unitName)}" />
           <label>Repozytorium GitHub</label>
@@ -1056,6 +1067,7 @@ function renderSettings() {
       method: "PUT",
       body: JSON.stringify({
         unitName: data.get("unitName"),
+        lanHost: data.get("lanHost"),
         githubRepo: data.get("githubRepo"),
         githubBranch: data.get("githubBranch"),
       }),
@@ -1127,6 +1139,7 @@ async function render() {
     } else if (state.view === "inventory" || state.view === "qr") {
       await loadInventory();
       await loadMembers();
+      await loadSettings();
       renderInventory();
     } else if (state.view === "settings") {
       await loadSettings();
