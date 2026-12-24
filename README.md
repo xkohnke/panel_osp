@@ -19,7 +19,7 @@ Jeśli Windows zapyta o zaporę, zezwól Node.js na dostęp do sieci prywatnej. 
 - Ekran startowy: zbliżające się badania lekarskie, zadania i zgłoszenia awarii sprzętu
 - Ewidencja członków z kartą, zdjęciem, składką, szkoleniami i wyposażeniem
 - Akcje ratowniczo-gaśnicze z uczestnikami i drukowaniem wniosku o ekwiwalent
-- Wygląd wniosku o ekwiwalent można ustawić w **Ustawieniach** jako kod HTML
+- Wygląd wniosku o ekwiwalent można edytować wizualnie albo jako kod HTML
 - Inwentarz z numerem identyfikacyjnym, kodem QR i możliwością przypisania jednego przedmiotu wielu osobom
 - Zgłoszenia usterek z imieniem i nazwiskiem osoby zgłaszającej
 - Logo jednostki jako ikona aplikacji

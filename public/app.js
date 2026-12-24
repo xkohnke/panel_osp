@@ -12,6 +12,8 @@ const state = {
   selectedInventoryId: null,
   dashboard: null,
   settings: null,
+  equivalentEditorMode: "visual",
+  equivalentDraftHtml: null,
   message: "",
   error: "",
 };
@@ -780,7 +782,10 @@ function renderIncidents() {
         <h1>Akcje ratowniczo-gaśnicze</h1>
         <p class="muted">Ewidencja zdarzeń jednostki.</p>
       </div>
-      <button class="btn gold" type="button" id="print-equivalent">Drukuj wniosek o ekwiwalent</button>
+      <div class="row">
+        <button class="btn secondary" type="button" id="edit-equivalent">Edytuj wygląd wniosku</button>
+        <button class="btn gold" type="button" id="print-equivalent">Drukuj wniosek o ekwiwalent</button>
+      </div>
     </div>
     <form id="add-incident-form" class="row" style="margin-bottom:12px">
       <input class="grow" name="name" placeholder="Nazwa zdarzenia" required />
@@ -810,6 +815,10 @@ function renderIncidents() {
       </section>
     </div>
   `);
+  $("#edit-equivalent").addEventListener("click", () => {
+    state.equivalentEditorMode = "visual";
+    navigate("/ustawienia");
+  });
   $("#print-equivalent").addEventListener("click", () => {
     const incidentId = state.selectedIncidentId ? `?incidentId=${state.selectedIncidentId}` : "";
     const popup = window.open(`/wniosek/ekwiwalent${incidentId}`, "osp-equivalent-form", "width=900,height=1000");
@@ -1066,6 +1075,108 @@ function bindInventoryCard(item) {
   });
 }
 
+function stripEditorScripts(html) {
+  return String(html || "")
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+}
+
+function equivalentFrameDocument() {
+  const frame = $("#equivalent-preview");
+  return frame && frame.contentDocument ? frame.contentDocument : null;
+}
+
+function serializeEquivalentFrame() {
+  const doc = equivalentFrameDocument();
+  if (!doc || !doc.documentElement) return $("#equivalent-html")?.value || "";
+  return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
+}
+
+function currentEquivalentHtml() {
+  if (state.equivalentEditorMode === "html") return $("#equivalent-html")?.value || "";
+  return serializeEquivalentFrame();
+}
+
+function loadEquivalentFrame(html, editable) {
+  const frame = $("#equivalent-preview");
+  if (!frame) return;
+  frame.onload = () => {
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    doc.designMode = editable ? "on" : "off";
+  };
+  frame.srcdoc = stripEditorScripts(html);
+}
+
+function bindEquivalentEditor() {
+  const htmlField = $("#equivalent-html");
+  if (!htmlField) return;
+  loadEquivalentFrame(htmlField.value, state.equivalentEditorMode === "visual");
+
+  document.querySelectorAll("[data-equivalent-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const nextMode = button.dataset.equivalentMode;
+      state.equivalentDraftHtml = currentEquivalentHtml();
+      state.equivalentEditorMode = nextMode;
+      render();
+    });
+  });
+
+  document.querySelectorAll("[data-equivalent-cmd]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const doc = equivalentFrameDocument();
+      if (!doc) return;
+      doc.designMode = "on";
+      if (button.dataset.equivalentCmd === "heading") doc.execCommand("formatBlock", false, "h1");
+      else doc.execCommand(button.dataset.equivalentCmd, false, null);
+      htmlField.value = serializeEquivalentFrame();
+    });
+  });
+
+  document.querySelectorAll("[data-equivalent-insert]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const doc = equivalentFrameDocument();
+      if (!doc || !doc.body) return;
+      doc.designMode = "on";
+      const kind = button.dataset.equivalentInsert;
+      let html = "<p>Nowy tekst wniosku</p>";
+      if (kind === "input") html = `<label>Nowe pole</label><input name="pole_${Date.now()}" />`;
+      if (kind === "textarea") html = `<label>Nowe dłuższe pole</label><textarea name="opis_${Date.now()}"></textarea>`;
+      doc.body.insertAdjacentHTML("beforeend", html);
+      htmlField.value = serializeEquivalentFrame();
+    });
+  });
+
+  $("#equivalent-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const equivalentFormHtml = currentEquivalentHtml();
+    await api("/api/settings", { method: "PUT", body: JSON.stringify({ equivalentFormHtml }) });
+    state.equivalentDraftHtml = null;
+    await loadSettings();
+    setFlash("Zapisano wygląd wniosku o ekwiwalent.");
+    render();
+  });
+  $("#equivalent-preview-window").addEventListener("click", async () => {
+    const equivalentFormHtml = currentEquivalentHtml();
+    await api("/api/settings", { method: "PUT", body: JSON.stringify({ equivalentFormHtml }) });
+    state.equivalentDraftHtml = null;
+    await loadSettings();
+    const popup = window.open("/wniosek/ekwiwalent", "osp-equivalent-form", "width=900,height=1000");
+    if (!popup) {
+      setFlash("", "Przeglądarka zablokowała osobne okno podglądu. Zezwól na wyskakujące okna.");
+      render();
+    }
+  });
+  $("#equivalent-reset").addEventListener("click", async () => {
+    await api("/api/settings", { method: "PUT", body: JSON.stringify({ equivalentFormHtml: "" }) });
+    state.equivalentDraftHtml = null;
+    await loadSettings();
+    state.equivalentEditorMode = "visual";
+    setFlash("Przywrócono domyślny wzór wniosku.");
+    render();
+  });
+}
+
 function renderSettings() {
   const settings = state.settings;
   shell(`
@@ -1118,18 +1229,6 @@ function renderSettings() {
         </form>
       </section>
       <section class="panel">
-        <h2>Wniosek o ekwiwalent</h2>
-        <p class="muted">Wklej kod HTML wyglądu wniosku. Pola <code>input</code> i <code>textarea</code> będzie można uzupełnić w osobnym oknie. Dostępne znaczniki: {{unitName}}, {{incidentNumber}}, {{incidentName}}, {{incidentTypeLabel}}, {{location}}, {{date}}, {{departureTime}}, {{returnTime}}, {{description}}, {{participants}}, {{today}}.</p>
-        <form id="equivalent-form">
-          <label>Kod HTML wniosku</label>
-          <textarea name="equivalentFormHtml" class="code-editor">${escapeHtml(settings.equivalentFormHtml || "")}</textarea>
-          <div class="row" style="margin-top:12px">
-            <button class="btn" type="submit">Zapisz wygląd wniosku</button>
-            <button class="btn secondary" type="button" id="equivalent-reset">Przywróć domyślny wzór</button>
-          </div>
-        </form>
-      </section>
-      <section class="panel">
         <h2>Kopie zapasowe</h2>
         <p class="muted">Ostatnia kopia: ${settings.settings.lastBackupAt ? formatDate(settings.settings.lastBackupAt) : "brak"}</p>
         <div class="row">
@@ -1162,6 +1261,32 @@ function renderSettings() {
         </form>
       </section>
     </div>
+    <section class="panel equivalent-editor" id="equivalent-editor">
+      <h2>Wygląd wniosku o ekwiwalent</h2>
+      <p class="muted">Edytuj wniosek wizualnie albo w kodzie HTML. Pola do uzupełnienia zostają puste przy drukowaniu. Znaczniki danych akcji: {{unitName}}, {{incidentNumber}}, {{incidentName}}, {{incidentTypeLabel}}, {{location}}, {{date}}, {{departureTime}}, {{returnTime}}, {{description}}, {{participants}}, {{today}}.</p>
+      <div class="tabs">
+        <button class="tab ${state.equivalentEditorMode === "preview" ? "active" : ""}" type="button" data-equivalent-mode="preview">Podgląd</button>
+        <button class="tab ${state.equivalentEditorMode === "visual" ? "active" : ""}" type="button" data-equivalent-mode="visual">Edycja wyglądu</button>
+        <button class="tab ${state.equivalentEditorMode === "html" ? "active" : ""}" type="button" data-equivalent-mode="html">Kod HTML</button>
+      </div>
+      <div class="equivalent-toolbar ${state.equivalentEditorMode === "visual" ? "" : "hidden"}" id="equivalent-toolbar">
+        <button class="btn secondary" type="button" data-equivalent-cmd="bold">Pogrubienie</button>
+        <button class="btn secondary" type="button" data-equivalent-cmd="heading">Nagłówek</button>
+        <button class="btn secondary" type="button" data-equivalent-insert="input">Dodaj pole</button>
+        <button class="btn secondary" type="button" data-equivalent-insert="textarea">Dodaj dłuższe pole</button>
+        <button class="btn secondary" type="button" data-equivalent-insert="paragraph">Dodaj akapit</button>
+      </div>
+      <iframe id="equivalent-preview" class="equivalent-preview ${state.equivalentEditorMode === "html" ? "hidden" : ""}" title="Podgląd wniosku o ekwiwalent"></iframe>
+      <form id="equivalent-form">
+        <label class="${state.equivalentEditorMode === "html" ? "" : "hidden"}">Kod HTML wniosku</label>
+        <textarea id="equivalent-html" name="equivalentFormHtml" class="code-editor ${state.equivalentEditorMode === "html" ? "" : "hidden"}">${escapeHtml(state.equivalentDraftHtml ?? settings.equivalentFormHtml ?? "")}</textarea>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" type="submit">Zapisz wygląd wniosku</button>
+          <button class="btn secondary" type="button" id="equivalent-preview-window">Otwórz podgląd</button>
+          <button class="btn secondary" type="button" id="equivalent-reset">Przywróć domyślny wzór</button>
+        </div>
+      </form>
+    </section>
   `);
 
   $("#logo-form").addEventListener("submit", async (event) => {
@@ -1200,20 +1325,7 @@ function renderSettings() {
       }
     });
   }
-  $("#equivalent-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const equivalentFormHtml = new FormData(event.target).get("equivalentFormHtml");
-    await api("/api/settings", { method: "PUT", body: JSON.stringify({ equivalentFormHtml }) });
-    await loadSettings();
-    setFlash("Zapisano wygląd wniosku o ekwiwalent.");
-    render();
-  });
-  $("#equivalent-reset").addEventListener("click", async () => {
-    await api("/api/settings", { method: "PUT", body: JSON.stringify({ equivalentFormHtml: "" }) });
-    await loadSettings();
-    setFlash("Przywrócono domyślny wzór wniosku.");
-    render();
-  });
+  bindEquivalentEditor();
   $("#unit-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(event.target);
