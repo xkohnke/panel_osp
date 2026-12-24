@@ -6,7 +6,7 @@ Aplikacja przeglądarkowa do zarządzania jednostką Ochotniczej Straży Pożarn
 
 1. Zainstaluj [Node.js LTS](https://nodejs.org).
 2. Sklonuj to repozytorium na komputer jednostki.
-3. Kliknij dwukrotnie `start.bat`. Przy każdym uruchomieniu skrypt instaluje zależności npm i aktualizuje je do nowszych zgodnych wersji.
+3. Kliknij dwukrotnie `start.bat`. Przy każdym uruchomieniu skrypt instaluje zależności npm i aktualizuje je do nowszych zgodnych wersji. Jeśli panel już działa, skrypt tylko otworzy przeglądarkę.
 4. Przy pierwszym uruchomieniu ustaw nazwę jednostki i hasło szyfrujące dane. Przy kolejnych startach aplikacja prosi o to samo hasło.
 5. Jeśli na ekranie odblokowania nie znasz hasła, przywróć kopię `.ospbak` albo na komputerze jednostki wybierz **Rozpocznij od nowa**.
 6. Na innych urządzeniach w tej samej sieci otwórz **Adres dla innych urządzeń** pokazany w zakładce **Ustawienia**, np. `http://192.168.1.20:3780`.
@@ -43,7 +43,7 @@ W **Ustawieniach** można:
 
 ## Aktualizacja
 
-W **Ustawieniach** kliknij **Aktualizuj z GitHub**. Komputer musi mieć `git`, dostęp do repozytorium i uprawnienia do pobrania zmian. Po aktualizacji aplikacja uruchamia się ponownie. Dane jednostki w folderze `data` zostają na miejscu.
+W **Ustawieniach** kliknij **Aktualizuj z GitHub**. Komputer musi mieć `git`, dostęp do repozytorium i uprawnienia do pobrania zmian. Po aktualizacji aplikacja uruchamia się ponownie. Dane jednostki w folderze `data` zostają na miejscu. Jeśli okno aplikacji zamknęło się po aktualizacji, kliknij ponownie `start.bat`.
 
 Jeśli starsza wersja pokazuje błąd `Not possible to fast-forward`, w folderze aplikacji wykonaj jednorazowo:
 
