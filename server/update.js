@@ -16,6 +16,20 @@ function run(command, args, cwd) {
   });
 }
 
+async function isAncestor(repoRoot, maybeAncestor, descendant) {
+  try {
+    await run("git", ["merge-base", "--is-ancestor", maybeAncestor, descendant], repoRoot);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function hasTrackedChanges(repoRoot) {
+  const status = await run("git", ["status", "--porcelain", "--untracked-files=no"], repoRoot);
+  return Boolean(status);
+}
+
 async function gitStatus(repoRoot) {
   const branch = await run("git", ["rev-parse", "--abbrev-ref", "HEAD"], repoRoot);
   const commit = await run("git", ["rev-parse", "--short", "HEAD"], repoRoot);
@@ -36,9 +50,33 @@ async function checkForUpdate(repoRoot, branch) {
   };
 }
 
-async function applyUpdate(repoRoot, branch) {
+async function syncToRemote(repoRoot, branch) {
   await run("git", ["fetch", "origin", branch], repoRoot);
-  await run("git", ["pull", "--ff-only", "origin", branch], repoRoot);
+  if (await hasTrackedChanges(repoRoot)) {
+    throw new Error(
+      "Aktualizacja została przerwana, bo w folderze aplikacji są zmienione pliki programu. Dane jednostki zostają na miejscu. Usuń albo zapisz te zmiany i spróbuj ponownie."
+    );
+  }
+
+  const currentBranch = await run("git", ["rev-parse", "--abbrev-ref", "HEAD"], repoRoot);
+  const head = await run("git", ["rev-parse", "HEAD"], repoRoot);
+  const remote = await run("git", ["rev-parse", `origin/${branch}`], repoRoot);
+  const canFastForward = await isAncestor(repoRoot, head, remote);
+  const localAheadOnly = await isAncestor(repoRoot, remote, head);
+
+  if (currentBranch === branch && (canFastForward || localAheadOnly)) {
+    if (canFastForward && head !== remote) {
+      await run("git", ["merge", "--ff-only", `origin/${branch}`], repoRoot);
+    }
+    return gitStatus(repoRoot);
+  }
+
+  await run("git", ["checkout", "-B", branch, `origin/${branch}`], repoRoot);
+  return gitStatus(repoRoot);
+}
+
+async function applyUpdate(repoRoot, branch) {
+  await syncToRemote(repoRoot, branch);
   const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
   await run(npmCmd, ["install", "--omit=dev"], repoRoot);
   return gitStatus(repoRoot);
@@ -53,6 +91,7 @@ function scheduleRestart() {
 module.exports = {
   gitStatus,
   checkForUpdate,
+  syncToRemote,
   applyUpdate,
   scheduleRestart,
   repoRoot: path.resolve(__dirname, ".."),
