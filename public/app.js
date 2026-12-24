@@ -86,6 +86,14 @@ function memberName(member) {
   return member ? `${member.lastName} ${member.firstName}` : "—";
 }
 
+function isDeceased(member) {
+  return Boolean(member && Array.isArray(member.functions) && member.functions.includes("Zmarli"));
+}
+
+function selectableMembers() {
+  return state.members.filter((member) => !isDeceased(member));
+}
+
 function itemAssigneeIds(item) {
   if (Array.isArray(item.assignedMemberIds)) return item.assignedMemberIds;
   return item.assignedMemberId ? [item.assignedMemberId] : [];
@@ -142,6 +150,10 @@ async function loadMembers() {
   if (state.selectedMemberId && !state.members.some((item) => item.id === state.selectedMemberId)) {
     state.selectedMemberId = state.members[0]?.id || null;
   }
+}
+
+async function loadAllMembers() {
+  state.members = await api("/api/members");
 }
 
 async function loadIncidents() {
@@ -878,12 +890,12 @@ function incidentCardHtml(incident) {
     ` : `
       <form id="participants-form">
         <div class="plain-list">
-          ${state.members.map((member) => `
+          ${selectableMembers().map((member) => `
             <label class="plain-item">
               <input type="checkbox" name="participantIds" value="${member.id}" ${incident.participantIds.includes(member.id) ? "checked" : ""} />
               <span>${escapeHtml(memberName(member))}</span>
             </label>
-          `).join("") || `<div class="empty">Najpierw dodaj członków jednostki.</div>`}
+          `).join("") || `<div class="empty">Brak członków, których można wybrać jako uczestników.</div>`}
         </div>
         <button class="btn" type="submit" style="margin-top:12px">Zapisz uczestników</button>
       </form>
@@ -896,7 +908,7 @@ function bindIncidentCard(incident) {
   document.querySelectorAll("[data-incident-tab]").forEach((button) => {
     button.addEventListener("click", async () => {
       state.incidentTab = button.dataset.incidentTab;
-      if (state.incidentTab === "uczestnicy") await loadMembers();
+      if (state.incidentTab === "uczestnicy") await loadAllMembers();
       render();
     });
   });
@@ -926,9 +938,13 @@ function bindIncidentCard(incident) {
     participants.addEventListener("submit", async (event) => {
       event.preventDefault();
       const ids = new FormData(participants).getAll("participantIds").map(Number);
+      const keptDeceased = incident.participantIds.filter((id) => {
+        const member = state.members.find((item) => item.id === id);
+        return isDeceased(member);
+      });
       await api(`/api/incidents/${incident.id}`, {
         method: "PUT",
-        body: JSON.stringify({ participantIds: ids }),
+        body: JSON.stringify({ participantIds: [...ids, ...keptDeceased] }),
       });
       await loadIncidents();
       setFlash("Zapisano uczestników.");
@@ -1026,7 +1042,7 @@ function inventoryCardHtml(item) {
       <label>Imię i nazwisko zgłaszającego</label>
       <select name="reporterMemberId" required>
         <option value="">Wybierz członka</option>
-        ${state.members.map((member) => `<option value="${member.id}">${escapeHtml(memberName(member))}</option>`).join("")}
+        ${selectableMembers().map((member) => `<option value="${member.id}">${escapeHtml(memberName(member))}</option>`).join("")}
       </select>
       <div class="row" style="margin-top:8px">
         <button class="btn" type="submit">Wyślij zgłoszenie</button>
@@ -1401,10 +1417,11 @@ async function render() {
       renderMembers();
     } else if (state.view === "incidents") {
       await loadIncidents();
+      await loadAllMembers();
       renderIncidents();
     } else if (state.view === "inventory" || state.view === "qr") {
       await loadInventory();
-      await loadMembers();
+      await loadAllMembers();
       await loadSettings();
       renderInventory();
     } else if (state.view === "settings") {
