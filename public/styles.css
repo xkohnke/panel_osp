@@ -65,9 +65,15 @@ a { color: var(--gold); }
   align-items: flex-start;
 }
 
-.gate .brand > div {
+.gate .brand > div:not(.brand-mark) {
   flex: 1;
   min-width: 0;
+}
+
+.gate .brand-mark {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
 }
 
 .gate .brand h1 {
