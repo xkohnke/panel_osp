@@ -1249,7 +1249,7 @@ function renderSettings() {
       </section>
       <section class="panel">
         <h2>Aktualizacja</h2>
-        <p class="muted">Jednym kliknięciem pobiera najnowszą wersję z GitHuba i uruchamia aplikację ponownie.</p>
+        <p class="muted">Jednym kliknięciem pobiera najnowszą wersję z GitHuba i uruchamia aplikację ponownie. Dane jednostki zostają na miejscu.</p>
         <button class="btn" id="update-btn">Aktualizuj z GitHub</button>
       </section>
       <section class="panel">

@@ -43,7 +43,16 @@ W **Ustawieniach** można:
 
 ## Aktualizacja
 
-W **Ustawieniach** kliknij **Aktualizuj z GitHub**. Komputer musi mieć `git`, dostęp do repozytorium i uprawnienia do pobrania zmian. Po aktualizacji aplikacja uruchamia się ponownie.
+W **Ustawieniach** kliknij **Aktualizuj z GitHub**. Komputer musi mieć `git`, dostęp do repozytorium i uprawnienia do pobrania zmian. Po aktualizacji aplikacja uruchamia się ponownie. Dane jednostki w folderze `data` zostają na miejscu.
+
+Jeśli starsza wersja pokazuje błąd `Not possible to fast-forward`, w folderze aplikacji wykonaj jednorazowo:
+
+```bat
+git fetch origin main
+git checkout -B main origin/main
+```
+
+Potem uruchom aplikację ponownie. To ustawia pliki programu na wersję z GitHuba i nie usuwa folderu `data`.
 
 ## Uruchomienie deweloperskie
 
