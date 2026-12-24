@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wniosek o wypłatę ekwiwalentu pieniężnego</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #e8e8e8;
+      font-family: "Times New Roman", Times, serif;
+      color: #000;
+      line-height: 1.35;
+      padding: 24px 12px;
+      padding-top: 72px;
+    }
+
+    .toolbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      background: #1f2937;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .toolbar .btn-print {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 18px;
+      cursor: pointer;
+      background: #2563eb;
+      color: #fff;
+    }
+
+    .toolbar .btn-print:hover {
+      background: #1d4ed8;
+    }
+
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      background: #fff;
+      padding: 18mm 18mm 16mm;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+
+    .stamp-box {
+      flex: 0 0 42%;
+      text-align: center;
+      padding-top: 4px;
+    }
+
+    .stamp-box .line {
+      border-bottom: 1px dotted #000;
+      height: 28px;
+      margin-bottom: 4px;
+    }
+
+    .stamp-box .label {
+      font-size: 11pt;
+    }
+
+    .annex {
+      flex: 0 0 48%;
+      text-align: right;
+      font-size: 11pt;
+      line-height: 1.4;
+    }
+
+    .recipient {
+      text-align: right;
+      font-weight: bold;
+      font-size: 12pt;
+      margin: 8px 0 28px;
+    }
+
+    .title {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .title h1 {
+      font-size: 14pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      margin-bottom: 2px;
+    }
+
+    .title h2 {
+      font-size: 13pt;
+      font-weight: bold;
+    }
+
+    .intro {
+      text-align: justify;
+      font-size: 11pt;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .intro .field-date {
+      display: inline-block;
+      border: none;
+      border-bottom: 1px dotted #000;
+      background: transparent;
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+      text-align: center;
+      padding: 0 4px 1px;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+      vertical-align: baseline;
+      width: auto;
+      max-width: 11em;
+      cursor: pointer;
+    }
+
+    .intro .field-date:focus {
+      background: #fffbe6;
+    }
+
+    .intro .field-date-print {
+      display: none;
+      border-bottom: none;
+      font-size: inherit;
+    }
+
+    .event-type {
+      font-size: 11pt;
+      margin-bottom: 18px;
+      line-height: 1.45;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .event-type .label-text {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+
+    .event-type .field-event {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: none;
+      border-bottom: 1px dotted #000;
+      background: transparent;
+      font-family: inherit;
+      font-size: inherit;
+      padding: 0 4px 1px;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .event-type .field-event:focus {
+      background: #fffbe6;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 9.5pt;
+      margin-bottom: 16px;
+    }
+
+    th,
+    td {
+      border: 1px solid #000;
+      vertical-align: middle;
+      padding: 2px;
+    }
+
+    th {
+      background: #d9d9d9;
+      font-weight: bold;
+      text-align: center;
+      padding: 6px 3px;
+      line-height: 1.25;
+    }
+
+    td.lp {
+      text-align: center;
+      font-weight: normal;
+    }
+
+    td input {
+      display: block;
+      width: 100%;
+      border: none;
+      border-bottom: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 10pt;
+      padding: 6px 4px;
+      outline: none;
+      text-align: center;
+      -webkit-appearance: none;
+      appearance: none;
+      box-shadow: none;
+      overflow: hidden;
+    }
+
+    td.col-name input,
+    td.col-name select {
+      text-align: left;
+    }
+
+    td select {
+      display: block;
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 10pt;
+      padding: 6px 4px;
+      outline: none;
+      text-align: left;
+      -webkit-appearance: none;
+      appearance: none;
+      box-shadow: none;
+      cursor: pointer;
+      color: inherit;
+      max-width: 100%;
+    }
+
+    td select:focus {
+      background: #fffbe6;
+    }
+
+    td input:focus {
+      background: #fffbe6;
+    }
+
+    td input.field-amount {
+      cursor: default;
+    }
+
+    td input.field-amount:focus {
+      background: transparent;
+    }
+
+    col.lp { width: 5%; }
+    col.name { width: 22%; }
+    col.date { width: 14%; }
+    col.hours { width: 10%; }
+    col.rate { width: 12%; }
+    col.amount { width: 13%; }
+    col.sign { width: 24%; }
+
+    .declaration {
+      text-align: justify;
+      font-size: 11pt;
+      margin-bottom: 36px;
+      line-height: 1.45;
+    }
+
+    .sign-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 40px;
+      margin-bottom: 48px;
+    }
+
+    .sign-block {
+      flex: 1;
+      text-align: center;
+    }
+
+    .sign-block .line {
+      border-bottom: 1px dotted #000;
+      height: 28px;
+      margin-bottom: 4px;
+    }
+
+    .sign-block .place-date-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      border-bottom: 1px dotted #000;
+      height: 28px;
+      margin-bottom: 4px;
+      padding: 0 4px;
+    }
+
+    .sign-block .place-name {
+      font-size: 11pt;
+      white-space: nowrap;
+    }
+
+    .sign-block .place-date-picker {
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 11pt;
+      text-align: center;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+      max-width: 11em;
+      cursor: pointer;
+    }
+
+    .sign-block .place-date-picker:focus {
+      background: #fffbe6;
+    }
+
+    .sign-block .place-date-print {
+      display: none;
+      font-size: 11pt;
+    }
+
+    .sign-block .label {
+      font-size: 10.5pt;
+    }
+
+    .sign-block.right {
+      flex: 1.15;
+    }
+
+    .approval {
+      display: flex;
+      justify-content: space-between;
+      gap: 48px;
+      margin-top: 8px;
+    }
+
+    .approval-col {
+      flex: 1;
+    }
+
+    .approval-col.right {
+      text-align: right;
+    }
+
+    .approval-label {
+      font-weight: bold;
+      font-size: 11pt;
+      margin-bottom: 56px;
+    }
+
+    .approval-col .line {
+      border-bottom: 1px dotted #000;
+      height: 1px;
+      margin-bottom: 6px;
+    }
+
+    .approval-note {
+      font-size: 9pt;
+      font-style: italic;
+      line-height: 1.3;
+      text-align: center;
+    }
+
+    .approval-col.right .approval-note {
+      text-align: right;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+        padding: 0;
+      }
+
+      .toolbar {
+        display: none !important;
+      }
+
+      .page {
+        width: 100%;
+        min-height: auto;
+        margin: 0;
+        padding: 12mm 14mm;
+        box-shadow: none;
+      }
+
+      td input,
+      td select,
+      .event-type .field-event {
+        border: none !important;
+        border-bottom: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      td select {
+        -webkit-appearance: none;
+        appearance: none;
+        background-image: none !important;
+      }
+
+      td select.person-select:not(:has(option:checked:not([value=""]))) {
+        color: transparent !important;
+      }
+
+      td select.person-select.print-empty {
+        color: transparent !important;
+      }
+
+      .intro .field-date {
+        display: none !important;
+      }
+
+      .intro .field-date-print {
+        display: inline !important;
+      }
+
+      .sign-block .place-date-wrap {
+        border-bottom: none !important;
+      }
+
+      .sign-block .place-date-picker {
+        display: none !important;
+      }
+
+      .sign-block .place-date-print {
+        display: inline !important;
+      }
+
+      td input:focus,
+      td select:focus,
+      .event-type .field-event:focus {
+        background: transparent;
+      }
+
+      @page {
+        size: A4;
+        margin: 10mm;
+      }
+    }
+
+    @media screen and (max-width: 800px) {
+      body {
+        padding: 0;
+        padding-top: 64px;
+      }
+
+      .page {
+        width: 100%;
+        min-height: auto;
+        padding: 16px;
+        box-shadow: none;
+      }
+
+      .event-type {
+        flex-wrap: wrap;
+      }
+
+      th {
+        padding: 4px 2px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar" role="toolbar" aria-label="Narzędzia dokumentu">
+    <button type="button" class="btn-print" id="btn-print">Drukuj</button>
+  </div>
+
+  <article class="page" id="document">
+    <header class="top-row">
+      <div class="stamp-box">
+        <div class="line"></div>
+        <div class="label">Pieczątka nagłówkowa OSP</div>
+      </div>
+      <div class="annex">
+        Załącznik nr 2 do Zarządzenia nr 51/2026<br />
+        Burmistrza Władysławowa<br />
+        z dnia 26 marca 2026 roku
+      </div>
+    </header>
+
+    <p class="recipient">Burmistrz Władysławowa</p>
+
+    <main>
+      <div class="title">
+        <h1>WNIOSEK</h1>
+        <h2>o wypłatę ekwiwalentu pieniężnego</h2>
+      </div>
+
+      <p class="intro">
+        <strong>Ochotnicza Straż Pożarna w Jastrzębiej Górze</strong>
+        przedstawia listę strażaków ratowników OSP, którzy w dniu
+        <input class="field-date" type="date" aria-label="Data udziału" />
+        <span class="field-date-print" aria-hidden="true"></span>
+        wzięli udział w: działaniu ratowniczym/ akcji ratowniczej/ szkoleniu/ ćwiczeniu*
+        i zwraca się z prośbą o wypłatę należnego im ekwiwalentu pieniężnego zgodnie z art. 15
+        ustawy z dnia 17 grudnia 2021 roku o ochotniczych strażach pożarnych.
+      </p>
+
+      <div class="event-type">
+        <span class="label-text">Rodzaj zdarzenia (Pożar, Miejscowe Zagrożenie, itp.):</span>
+        <input class="field-event" type="text" aria-label="Rodzaj zdarzenia" />
+      </div>
+
+      <!--
+        ============================================================
+        LISTA OSÓB — edytuj poniżej
+        Dodaj, usuń lub zmień imiona i nazwiska.
+        Osoby z tej listy pojawią się w kolumnie „Imię i nazwisko”.
+        ============================================================
+      -->
+      <script>
+        window.OSOBY_OSP = [
+            "Bemke Karol",
+            "Bisewski Artur",
+            "Ciskowski Dawid",
+            "Dettlaff Bartłomiej",
+            "Dettlaff Lucjan",
+            "Ellwart Michał",
+            "Felkner Michał",
+            "Felkner Marek",
+            "Felkner Michał",
+            "Kohnke Jakub",
+            "Kohnke Piotr",
+            "Korth Patryk",
+            "Krukowski Jan",
+            "Krężałek Artur",
+            "Lachs Anna",
+            "Łitkowski Eugeniusz",
+            "Nastarowicz Amadeusz",
+            "Nastarowicz Remigiusz",
+            "Nastarowicz Sławomir",
+            "Ogrodowczyk Weronika",
+            "Orzeł Piotr",
+            "Prena Krystian",
+            "Sikorra Andrzej",
+            "Szomborg Konrad",
+            "Wałdoch Paweł",
+            "Wałdoch Piotr",
+            "Zeschke Mateusz",
+            "Zeschke Maria"
+        ];
+      </script>
+
+      <table>
+        <colgroup>
+          <col class="lp" />
+          <col class="name" />
+          <col class="date" />
+          <col class="hours" />
+          <col class="rate" />
+          <col class="amount" />
+          <col class="sign" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Lp.</th>
+            <th>Imię i nazwisko<br />członka OSP</th>
+            <th>Data udziału<br />od-do</th>
+            <th>Liczba<br />godzin</th>
+            <th>Stawka<br />godzinowa</th>
+            <th>Należny<br />ekwiwalent</th>
+            <th>Podpis członka OSP biorącego<br />udział w działaniu ratowniczym</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="lp">1.</td>
+            <td class="col-name"><select class="person-select" aria-label="Imię i nazwisko — wiersz 1"></select></td>
+            <td><input type="text" aria-label="Data udziału od-do — wiersz 1" /></td>
+            <td><input class="field-hours" type="text" inputmode="decimal" aria-label="Liczba godzin — wiersz 1" /></td>
+            <td><input class="field-rate" type="text" inputmode="decimal" aria-label="Stawka godzinowa — wiersz 1" /></td>
+            <td><input class="field-amount" type="text" readonly aria-label="Należny ekwiwalent — wiersz 1" /></td>
+            <td><input type="text" aria-label="Podpis — wiersz 1" /></td>
+          </tr>
+          <tr>
+            <td class="lp">2.</td>
+            <td class="col-name"><select class="person-select" aria-label="Imię i nazwisko — wiersz 2"></select></td>
+            <td><input type="text" aria-label="Data udziału od-do — wiersz 2" /></td>
+            <td><input class="field-hours" type="text" inputmode="decimal" aria-label="Liczba godzin — wiersz 2" /></td>
+            <td><input class="field-rate" type="text" inputmode="decimal" aria-label="Stawka godzinowa — wiersz 2" /></td>
+            <td><input class="field-amount" type="text" readonly aria-label="Należny ekwiwalent — wiersz 2" /></td>
+            <td><input type="text" aria-label="Podpis — wiersz 2" /></td>
+          </tr>
+          <tr>
+            <td class="lp">3.</td>
+            <td class="col-name"><select class="person-select" aria-label="Imię i nazwisko — wiersz 3"></select></td>
+            <td><input type="text" aria-label="Data udziału od-do — wiersz 3" /></td>
+            <td><input class="field-hours" type="text" inputmode="decimal" aria-label="Liczba godzin — wiersz 3" /></td>
+            <td><input class="field-rate" type="text" inputmode="decimal" aria-label="Stawka godzinowa — wiersz 3" /></td>
+            <td><input class="field-amount" type="text" readonly aria-label="Należny ekwiwalent — wiersz 3" /></td>
+            <td><input type="text" aria-label="Podpis — wiersz 3" /></td>
+          </tr>
+          <tr>
+            <td class="lp">4.</td>
+            <td class="col-name"><select class="person-select" aria-label="Imię i nazwisko — wiersz 4"></select></td>
+            <td><input type="text" aria-label="Data udziału od-do — wiersz 4" /></td>
+            <td><input class="field-hours" type="text" inputmode="decimal" aria-label="Liczba godzin — wiersz 4" /></td>
+            <td><input class="field-rate" type="text" inputmode="decimal" aria-label="Stawka godzinowa — wiersz 4" /></td>
+            <td><input class="field-amount" type="text" readonly aria-label="Należny ekwiwalent — wiersz 4" /></td>
+            <td><input type="text" aria-label="Podpis — wiersz 4" /></td>
+          </tr>
+          <tr>
+            <td class="lp">5.</td>
+            <td class="col-name"><select class="person-select" aria-label="Imię i nazwisko — wiersz 5"></select></td>
+            <td><input type="text" aria-label="Data udziału od-do — wiersz 5" /></td>
+            <td><input class="field-hours" type="text" inputmode="decimal" aria-label="Liczba godzin — wiersz 5" /></td>
+            <td><input class="field-rate" type="text" inputmode="decimal" aria-label="Stawka godzinowa — wiersz 5" /></td>
+            <td><input class="field-amount" type="text" readonly aria-label="Należny ekwiwalent — wiersz 5" /></td>
+            <td><input type="text" aria-label="Podpis — wiersz 5" /></td>
+          </tr>
+          <tr>
+            <td class="lp">6.</td>
+            <td class="col-name"><select class="person-select" aria-label="Imię i nazwisko — wiersz 6"></select></td>
+            <td><input type="text" aria-label="Data udziału od-do — wiersz 6" /></td>
+            <td><input class="field-hours" type="text" inputmode="decimal" aria-label="Liczba godzin — wiersz 6" /></td>
+            <td><input class="field-rate" type="text" inputmode="decimal" aria-label="Stawka godzinowa — wiersz 6" /></td>
+            <td><input class="field-amount" type="text" readonly aria-label="Należny ekwiwalent — wiersz 6" /></td>
+            <td><input type="text" aria-label="Podpis — wiersz 6" /></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="declaration">
+        Oświadczam, że wyżej wymienieni strażacy ratownicy OSP posiadają prawo do bezpośredniego
+        udziału w działaniach ratowniczych zgodnie z art. 8 ustawy z dnia 17 grudnia 2021 r.
+        o ochotniczych strażach pożarnych (t.j. Dz. U. z 2025 r. poz. 244).
+      </p>
+
+      <div class="sign-row">
+        <div class="sign-block">
+          <div class="place-date-wrap">
+            <span class="place-name">Jastrzębia Góra,</span>
+            <input
+              class="place-date-picker"
+              type="date"
+              aria-label="Data"
+            />
+            <span class="place-date-print" aria-hidden="true"></span>
+          </div>
+          <div class="label">/ miejscowość i data /</div>
+        </div>
+        <div class="sign-block right">
+          <div class="line"></div>
+          <div class="label">Pieczątka i podpis Prezesa/Naczelnika OSP</div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="approval">
+      <div class="approval-col">
+        <div class="approval-label">ZATWIERDZAM:</div>
+        <div class="line"></div>
+        <div class="approval-note">
+          Prezes/Wiceprezes/Komendant Miejsko-Gminny<br />
+          ZOSP RP we Władysławowie
+        </div>
+      </div>
+      <div class="approval-col right">
+        <div class="approval-label">ZWERYFIKOWANO:</div>
+        <div class="line"></div>
+      </div>
+    </footer>
+  </article>
+
+  <script>
+    (function () {
+      var page = document.getElementById("document");
+      var btnPrint = document.getElementById("btn-print");
+      var tableInputs = page.querySelectorAll("td input");
+      var personSelects = page.querySelectorAll(".person-select");
+      var dateField = page.querySelector(".field-date");
+      var dateFieldPrint = page.querySelector(".field-date-print");
+      var placeDatePicker = page.querySelector(".place-date-picker");
+      var placeDatePrint = page.querySelector(".place-date-print");
+      var measureCanvas = document.createElement("canvas");
+      var measureCtx = measureCanvas.getContext("2d");
+
+      var preferredPt = 10;
+      var autoFitMinPt = 5;
+
+      var orphanPattern =
+        /\b([aiouwz]|we|na|do|od|po|za|ze|że|nr|im|oraz)\s+/giu;
+
+      function fillPersonSelects() {
+        var people = window.OSOBY_OSP || [];
+        for (var i = 0; i < personSelects.length; i++) {
+          var select = personSelects[i];
+          select.innerHTML = "";
+
+          var empty = document.createElement("option");
+          empty.value = "";
+          empty.textContent = "— wybierz —";
+          empty.className = "person-placeholder";
+          select.appendChild(empty);
+
+          for (var j = 0; j < people.length; j++) {
+            var option = document.createElement("option");
+            option.value = people[j];
+            option.textContent = people[j];
+            select.appendChild(option);
+          }
+
+          syncPersonSelectPrintState(select);
+          select.addEventListener("change", function (event) {
+            syncPersonSelectPrintState(event.target);
+          });
+        }
+      }
+
+      function syncPersonSelectPrintState(select) {
+        if (!select.value) {
+          select.classList.add("print-empty");
+        } else {
+          select.classList.remove("print-empty");
+        }
+      }
+
+      function preparePersonSelectsForPrint() {
+        for (var i = 0; i < personSelects.length; i++) {
+          var select = personSelects[i];
+          var placeholder = select.querySelector(".person-placeholder");
+          if (placeholder) {
+            placeholder.setAttribute("data-label", placeholder.textContent);
+            if (!select.value) {
+              placeholder.textContent = "";
+            }
+          }
+          syncPersonSelectPrintState(select);
+        }
+      }
+
+      function restorePersonSelectsAfterPrint() {
+        for (var i = 0; i < personSelects.length; i++) {
+          var select = personSelects[i];
+          var placeholder = select.querySelector(".person-placeholder");
+          if (placeholder && placeholder.getAttribute("data-label")) {
+            placeholder.textContent = placeholder.getAttribute("data-label");
+          }
+        }
+      }
+
+      function formatPolishDate(isoDate) {
+        if (!isoDate) {
+          return "";
+        }
+        var parts = isoDate.split("-");
+        if (parts.length !== 3) {
+          return isoDate;
+        }
+        return parts[2] + "." + parts[1] + "." + parts[0];
+      }
+
+      function todayIso() {
+        var today = new Date();
+        var yyyy = today.getFullYear();
+        var mm = String(today.getMonth() + 1).padStart(2, "0");
+        var dd = String(today.getDate()).padStart(2, "0");
+        return yyyy + "-" + mm + "-" + dd;
+      }
+
+      function updateDatePrint(picker, printEl) {
+        if (!printEl || !picker) {
+          return;
+        }
+        printEl.textContent = formatPolishDate(picker.value);
+      }
+
+      function updateAllDatePrints() {
+        updateDatePrint(dateField, dateFieldPrint);
+        updateDatePrint(placeDatePicker, placeDatePrint);
+      }
+
+      function parseAmount(value) {
+        if (!value) {
+          return NaN;
+        }
+        var normalized = String(value)
+          .replace(/\s/g, "")
+          .replace(/zł|zl|PLN/gi, "")
+          .replace(",", ".");
+        var match = normalized.match(/-?\d+(?:\.\d+)?/);
+        return match ? parseFloat(match[0]) : NaN;
+      }
+
+      function formatZloty(amount) {
+        if (!isFinite(amount)) {
+          return "";
+        }
+        var rounded = Math.round(amount * 100) / 100;
+        var text =
+          Number.isInteger(rounded)
+            ? String(rounded)
+            : rounded.toFixed(2).replace(".", ",");
+        return text + " zł";
+      }
+
+      function calculateRowEquivalent(row) {
+        var hoursInput = row.querySelector(".field-hours");
+        var rateInput = row.querySelector(".field-rate");
+        var amountInput = row.querySelector(".field-amount");
+        if (!hoursInput || !rateInput || !amountInput) {
+          return;
+        }
+
+        var hours = parseAmount(hoursInput.value);
+        var rate = parseAmount(rateInput.value);
+
+        if (!isFinite(hours) || !isFinite(rate) || hoursInput.value === "" || rateInput.value === "") {
+          amountInput.value = "";
+        } else {
+          amountInput.value = formatZloty(hours * rate);
+        }
+
+        fitInput(amountInput);
+      }
+
+      function bindEquivalentCalculation() {
+        var rows = page.querySelectorAll("tbody tr");
+        for (var i = 0; i < rows.length; i++) {
+          (function (row) {
+            var hoursInput = row.querySelector(".field-hours");
+            var rateInput = row.querySelector(".field-rate");
+            if (!hoursInput || !rateInput) {
+              return;
+            }
+            hoursInput.addEventListener("input", function () {
+              calculateRowEquivalent(row);
+            });
+            rateInput.addEventListener("input", function () {
+              calculateRowEquivalent(row);
+            });
+          })(rows[i]);
+        }
+      }
+
+      function protectOrphans(root) {
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+          acceptNode: function (node) {
+            var parent = node.parentElement;
+            if (!parent) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            var tag = parent.tagName;
+            if (
+              tag === "INPUT" ||
+              tag === "TEXTAREA" ||
+              tag === "SELECT" ||
+              tag === "SCRIPT" ||
+              tag === "STYLE"
+            ) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            if (!node.nodeValue || !/\S/.test(node.nodeValue)) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            return NodeFilter.FILTER_ACCEPT;
+          },
+        });
+
+        var nodes = [];
+        var current;
+        while ((current = walker.nextNode())) {
+          nodes.push(current);
+        }
+
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].nodeValue = nodes[i].nodeValue.replace(
+            orphanPattern,
+            function (match, word) {
+              return word + "\u00A0";
+            }
+          );
+        }
+      }
+
+      function measureTextWidth(text, fontSizePt, input) {
+        var style = window.getComputedStyle(input);
+        var sizePart =
+          fontSizePt != null ? fontSizePt + "pt" : style.fontSize;
+        measureCtx.font =
+          style.fontStyle +
+          " " +
+          style.fontWeight +
+          " " +
+          sizePart +
+          " " +
+          style.fontFamily;
+        return measureCtx.measureText(text).width;
+      }
+
+      function availableWidth(input) {
+        var style = window.getComputedStyle(input);
+        var padLeft = parseFloat(style.paddingLeft) || 0;
+        var padRight = parseFloat(style.paddingRight) || 0;
+        return Math.max(0, input.clientWidth - padLeft - padRight);
+      }
+
+      function fitInput(input) {
+        var value = input.value;
+
+        if (!value) {
+          input.style.fontSize = preferredPt + "pt";
+          return;
+        }
+
+        var maxWidth = availableWidth(input);
+        var size = preferredPt;
+
+        while (size > autoFitMinPt && measureTextWidth(value, size, input) > maxWidth) {
+          size -= 0.5;
+        }
+
+        input.style.fontSize = size + "pt";
+      }
+
+      function fitSelect(select) {
+        var value = select.value || select.options[select.selectedIndex].text;
+        if (!value || select.selectedIndex === 0) {
+          select.style.fontSize = preferredPt + "pt";
+          return;
+        }
+
+        var maxWidth = availableWidth(select);
+        var size = preferredPt;
+
+        while (size > autoFitMinPt && measureTextWidth(value, size, select) > maxWidth) {
+          size -= 0.5;
+        }
+
+        select.style.fontSize = size + "pt";
+      }
+
+      function fitAllInputs() {
+        for (var i = 0; i < tableInputs.length; i++) {
+          fitInput(tableInputs[i]);
+        }
+        for (var j = 0; j < personSelects.length; j++) {
+          fitSelect(personSelects[j]);
+        }
+      }
+
+      fillPersonSelects();
+      bindEquivalentCalculation();
+
+      var today = todayIso();
+
+      if (dateField) {
+        if (!dateField.value) dateField.value = today;
+        updateDatePrint(dateField, dateFieldPrint);
+        dateField.addEventListener("input", function () {
+          updateDatePrint(dateField, dateFieldPrint);
+        });
+        dateField.addEventListener("change", function () {
+          updateDatePrint(dateField, dateFieldPrint);
+        });
+      }
+
+      if (placeDatePicker) {
+        placeDatePicker.value = today;
+        updateDatePrint(placeDatePicker, placeDatePrint);
+        placeDatePicker.addEventListener("input", function () {
+          updateDatePrint(placeDatePicker, placeDatePrint);
+        });
+        placeDatePicker.addEventListener("change", function () {
+          updateDatePrint(placeDatePicker, placeDatePrint);
+        });
+      }
+
+      for (var i = 0; i < tableInputs.length; i++) {
+        tableInputs[i].addEventListener("input", function (event) {
+          fitInput(event.target);
+        });
+      }
+
+      for (var s = 0; s < personSelects.length; s++) {
+        personSelects[s].addEventListener("change", function (event) {
+          fitSelect(event.target);
+        });
+      }
+
+      window.addEventListener("resize", fitAllInputs);
+      window.addEventListener("beforeprint", preparePersonSelectsForPrint);
+      window.addEventListener("afterprint", restorePersonSelectsAfterPrint);
+
+      btnPrint.addEventListener("click", function () {
+        updateAllDatePrints();
+        preparePersonSelectsForPrint();
+        fitAllInputs();
+        window.print();
+      });
+
+      protectOrphans(page);
+      fitAllInputs();
+    })();
+  </script>
+</body>
+</html>

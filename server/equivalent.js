@@ -1,58 +1,9 @@
 "use strict";
 
-const DEFAULT_EQUIVALENT_HTML = `<!DOCTYPE html>
-<html lang="pl">
-  <head>
-    <meta charset="UTF-8" />
-    <title>Wniosek o ekwiwalent</title>
-    <style>
-      body { font-family: "Times New Roman", serif; color: #111; margin: 24px; }
-      h1 { text-align: center; font-size: 22px; margin-bottom: 4px; }
-      h2 { text-align: center; font-size: 16px; font-weight: normal; margin-top: 0; }
-      table { width: 100%; border-collapse: collapse; margin: 16px 0; }
-      th, td { border: 1px solid #333; padding: 6px; text-align: left; vertical-align: top; }
-      label { display: block; margin-top: 10px; font-weight: bold; }
-      input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 4px; }
-      .sign { display: flex; justify-content: space-between; margin-top: 36px; }
-      .sign div { width: 40%; text-align: center; border-top: 1px solid #333; padding-top: 6px; }
-    </style>
-  </head>
-  <body>
-    <h1>Wniosek o wypłatę ekwiwalentu</h1>
-    <h2>{{unitName}}</h2>
-    <label>Imię i nazwisko wnioskodawcy</label>
-    <input name="applicantName" />
-    <label>Adres zamieszkania</label>
-    <input name="applicantAddress" />
-    <label>Numer akcji</label>
-    <input name="incidentNumber" value="{{incidentNumber}}" />
-    <label>Nazwa zdarzenia</label>
-    <input name="incidentName" value="{{incidentName}}" />
-    <label>Rodzaj</label>
-    <input name="incidentType" value="{{incidentTypeLabel}}" />
-    <label>Miejsce zdarzenia</label>
-    <input name="location" value="{{location}}" />
-    <label>Data zdarzenia</label>
-    <input name="date" value="{{date}}" />
-    <label>Godzina wyjazdu</label>
-    <input name="departureTime" value="{{departureTime}}" />
-    <label>Godzina powrotu</label>
-    <input name="returnTime" value="{{returnTime}}" />
-    <label>Opis udziału</label>
-    <textarea name="description">{{description}}</textarea>
-    <label>Uczestnicy</label>
-    <textarea name="participants">{{participants}}</textarea>
-    <label>Liczba godzin</label>
-    <input name="hours" />
-    <label>Numer rachunku bankowego</label>
-    <input name="bankAccount" />
-    <div class="sign">
-      <div>Podpis wnioskodawcy</div>
-      <div>Podpis naczelnika</div>
-    </div>
-  </body>
-</html>
-`;
+const fs = require("fs");
+const path = require("path");
+
+const DEFAULT_EQUIVALENT_HTML = fs.readFileSync(path.join(__dirname, "equivalent-template.html"), "utf8");
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -63,9 +14,24 @@ function escapeHtml(value) {
 }
 
 function sanitizeTemplate(html) {
-  return String(html || "")
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  return String(html || "").replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+}
+
+function setInputValue(html, className, value) {
+  if (!value) return html;
+  const pattern = new RegExp(`(<input\\b[^>]*class="[^"]*\\b${className}\\b[^"]*"[^>]*?)(/?)>`, "i");
+  return html.replace(pattern, (match, start, slash) => {
+    if (/\svalue\s*=/.test(start)) return match;
+    return `${start} value="${escapeHtml(value)}"${slash}>`;
+  });
+}
+
+function prefillIncidentFields(html, state, incident) {
+  if (!incident) return html;
+  const values = equivalentValues(state, incident);
+  let next = setInputValue(html, "field-date", values.date);
+  next = setInputValue(next, "field-event", values.incidentTypeLabel || values.incidentName);
+  return next;
 }
 
 function applyPlaceholders(template, values) {
@@ -100,7 +66,7 @@ function equivalentValues(state, incident) {
 
 function renderEquivalentForm(template, state, incident) {
   const source = sanitizeTemplate(template || DEFAULT_EQUIVALENT_HTML);
-  const filled = applyPlaceholders(source, equivalentValues(state, incident));
+  const filled = prefillIncidentFields(applyPlaceholders(source, equivalentValues(state, incident)), state, incident);
   if (/<html[\s>]/i.test(filled)) return filled;
   return `<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8" /><title>Wniosek o ekwiwalent</title></head><body>${filled}</body></html>`;
 }
