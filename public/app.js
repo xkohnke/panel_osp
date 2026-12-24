@@ -97,14 +97,6 @@ function itemAssigneeNames(item) {
   return names.length ? names.join(", ") : "Magazyn jednostki";
 }
 
-function signatureHtml(signature) {
-  const value = String(signature || "");
-  if (value.startsWith("data:image/")) {
-    return `<img class="legacy-sign" src="${value}" alt="Podpis graficzny" />`;
-  }
-  return escapeHtml(value || "—");
-}
-
 function initials(member) {
   return `${(member.firstName || "?").slice(0, 1)}${(member.lastName || "?").slice(0, 1)}`.toUpperCase();
 }
@@ -310,7 +302,6 @@ function renderStart() {
               <strong>${escapeHtml(item.equipmentName)}</strong>
               <div class="muted">${escapeHtml(item.description)}</div>
               <div class="muted">Zgłosił: ${escapeHtml(item.reporterName)}</div>
-              <div class="muted signature-line">Podpis: ${signatureHtml(item.signature)}</div>
             </div>
             <button class="btn ok" data-fail-resolve="${item.id}">Zamknij</button>
           </div>
@@ -930,13 +921,11 @@ function inventoryCardHtml(item) {
     <h3 style="margin-top:18px">Zgłoś uwagę lub awarię</h3>
     <form id="failure-form">
       <label>Opis</label><textarea name="description" required></textarea>
-      <label>Osoba zgłaszająca</label>
+      <label>Imię i nazwisko zgłaszającego</label>
       <select name="reporterMemberId" required>
         <option value="">Wybierz członka</option>
         ${state.members.map((member) => `<option value="${member.id}">${escapeHtml(memberName(member))}</option>`).join("")}
       </select>
-      <label>Podpis osoby zgłaszającej</label>
-      <input name="signature" required placeholder="Imię i nazwisko" />
       <div class="row" style="margin-top:8px">
         <button class="btn" type="submit">Wyślij zgłoszenie</button>
       </div>
@@ -971,19 +960,12 @@ function bindInventoryCard(item) {
   $("#failure-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(event.target);
-    const signature = String(data.get("signature") || "").trim();
-    if (!signature) {
-      setFlash("", "Zgłoszenie wymaga podpisu.");
-      render();
-      return;
-    }
     await api("/api/failures", {
       method: "POST",
       body: JSON.stringify({
         inventoryId: item.id,
         description: data.get("description"),
         reporterMemberId: Number(data.get("reporterMemberId")),
-        signature,
       }),
     });
     setFlash("Zgłoszenie awarii zostało zapisane i jest widoczne na ekranie startowym.");

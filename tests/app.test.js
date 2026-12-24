@@ -108,11 +108,10 @@ describe("http api", () => {
         inventoryId: item.body.id,
         description: "Brak ładowania",
         reporterMemberId: member.body.id,
-        signature: "Jan Nowak",
       }),
     });
     assert.equal(failure.body.resolved, false);
-    assert.equal(failure.body.signature, "Jan Nowak");
+    assert.equal(failure.body.reporterMemberId, member.body.id);
 
     const second = await json("/api/members", {
       method: "POST",
@@ -182,7 +181,20 @@ describe("http api", () => {
     fs.rmSync(backupDir, { recursive: true, force: true });
   });
 
-  it("rejects failure reports without a signature", async () => {
+  it("rejects failure reports without a reporter", async () => {
+    const inventory = await json("/api/inventory", { headers: { cookie } });
+    const result = await json("/api/failures", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({
+        inventoryId: inventory.body[0].id,
+        description: "Uwaga",
+      }),
+    });
+    assert.equal(result.response.status, 400);
+  });
+
+  it("accepts a failure report with only the reporter name selected", async () => {
     const inventory = await json("/api/inventory", { headers: { cookie } });
     const members = await json("/api/members", { headers: { cookie } });
     const result = await json("/api/failures", {
@@ -190,11 +202,11 @@ describe("http api", () => {
       headers: { "Content-Type": "application/json", cookie },
       body: JSON.stringify({
         inventoryId: inventory.body[0].id,
-        description: "Uwaga",
+        description: "Uwaga bez podpisu",
         reporterMemberId: members.body[0].id,
-        signature: "",
       }),
     });
-    assert.equal(result.response.status, 400);
+    assert.equal(result.response.status, 200);
+    assert.equal(result.body.signature, undefined);
   });
 });

@@ -19,7 +19,7 @@ Jeśli Windows zapyta o zaporę, zezwól Node.js na dostęp do sieci prywatnej. 
 - Ewidencja członków z kartą, zdjęciem, składką, szkoleniami i wyposażeniem
 - Akcje ratowniczo-gaśnicze z uczestnikami
 - Inwentarz z numerem identyfikacyjnym, kodem QR i możliwością przypisania jednego przedmiotu wielu osobom
-- Zgłoszenia usterek wymagające tekstowego podpisu osoby zgłaszającej
+- Zgłoszenia usterek z imieniem i nazwiskiem osoby zgłaszającej
 - Szyfrowane dane, pobieranie kopii, przywracanie z pliku i backup do wskazanego folderu
 - Aktualizacja jednym kliknięciem z repozytorium GitHub
 
