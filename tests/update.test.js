@@ -69,6 +69,7 @@ describe("update", () => {
   it("asks the launcher to restart after an update", async () => {
     const child = spawn(process.execPath, ["-e", "require('./server/update').scheduleRestart()"], {
       cwd: path.resolve(__dirname, ".."),
+      env: { ...process.env, PORT: "3793", OSP_PORT: "3793", OSP_NO_RELAUNCH: "1" },
     });
     const code = await new Promise((resolve, reject) => {
       child.on("exit", resolve);
@@ -85,6 +86,63 @@ describe("update", () => {
     assert.equal(text.replace(/\r\n/g, "").includes("\n"), false);
     assert.match(text, /if "%EXITCODE%"=="75"/);
     assert.match(text, /goto run_server/);
+    assert.match(text, /panel-osp-start\.bat/);
+    assert.equal(require("../package.json").scripts.postinstall, "node server/postinstall-relaunch.js");
+  });
+
+  it("brings the panel back after an update even without a looping launcher", async () => {
+    const port = 3792;
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "osp-relaunch-"));
+    const env = {
+      ...process.env,
+      PORT: String(port),
+      OSP_PORT: String(port),
+      OSP_DATA_DIR: dataDir,
+      OSP_HOST: "127.0.0.1",
+    };
+    const first = spawn(process.execPath, ["server/index.js"], {
+      cwd: path.resolve(__dirname, ".."),
+      env,
+    });
+    const waitForPanel = async (wantUp) => {
+      const deadline = Date.now() + 12000;
+      while (Date.now() < deadline) {
+        try {
+          const response = await fetch(`http://127.0.0.1:${port}/api/status`);
+          if (wantUp && response.ok) return true;
+        } catch {
+          if (!wantUp) return true;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return false;
+    };
+
+    try {
+      assert.equal(await waitForPanel(true), true);
+      const restarter = spawn(process.execPath, ["-e", "require('./server/update').scheduleRestart()"], {
+        cwd: path.resolve(__dirname, ".."),
+        env,
+      });
+      first.kill("SIGTERM");
+      await new Promise((resolve) => first.on("exit", resolve));
+      await new Promise((resolve, reject) => {
+        restarter.on("exit", resolve);
+        restarter.on("error", reject);
+      });
+      assert.equal(await waitForPanel(true), true);
+    } finally {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/api/status`);
+        if (response.ok) {
+          const killer = spawn("bash", ["-lc", `pid=$(netstat -ltnp 2>/dev/null | awk '/:${port} /{split($7,a,"/"); print a[1]}'); if [ -n "$pid" ]; then kill "$pid"; fi`]);
+          await new Promise((resolve) => killer.on("exit", resolve));
+        }
+      } catch {
+        // Panel already stopped.
+      }
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it("relaunches the Linux starter after the update restart code", () => {
