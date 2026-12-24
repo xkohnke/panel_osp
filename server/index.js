@@ -81,6 +81,29 @@ function memberPublic(member) {
   return member;
 }
 
+function isDeceased(member) {
+  return Boolean(member && Array.isArray(member.functions) && member.functions.includes("Zmarli"));
+}
+
+function participantIdsForSave(ids, existingIds = []) {
+  const requested = uniqueMemberIds(ids);
+  const existing = new Set(uniqueMemberIds(existingIds));
+  const kept = [];
+  for (const id of requested) {
+    const member = store.state.members.find((entry) => entry.id === id);
+    if (!member) continue;
+    if (isDeceased(member) && !existing.has(id)) {
+      throw new Error("Członek z funkcją Zmarli nie może być uczestnikiem akcji.");
+    }
+    kept.push(id);
+  }
+  for (const id of existing) {
+    const member = store.state.members.find((entry) => entry.id === id);
+    if (isDeceased(member) && !kept.includes(id)) kept.push(id);
+  }
+  return kept;
+}
+
 function uniqueMemberIds(ids) {
   return [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((id) => Number.isFinite(id) && id > 0))];
 }
@@ -464,7 +487,7 @@ app.post("/api/incidents", requireUnlock, (req, res) => {
       departureTime: req.body.departureTime || "",
       returnTime: req.body.returnTime || "",
       description: String(req.body.description || "").trim(),
-      participantIds: Array.isArray(req.body.participantIds) ? req.body.participantIds.map(Number) : [],
+      participantIds: participantIdsForSave(req.body.participantIds),
     };
     store.state.incidents.push(incident);
     store.persist();
@@ -484,20 +507,24 @@ app.get("/api/incidents/:id", requireUnlock, (req, res) => {
 });
 
 app.put("/api/incidents/:id", requireUnlock, (req, res) => {
-  const incident = store.state.incidents.find((item) => item.id === Number(req.params.id));
-  if (!incident) {
-    res.status(404).json({ error: "Nie znaleziono zdarzenia." });
-    return;
+  try {
+    const incident = store.state.incidents.find((item) => item.id === Number(req.params.id));
+    if (!incident) {
+      res.status(404).json({ error: "Nie znaleziono zdarzenia." });
+      return;
+    }
+    ["name", "location", "date", "departureTime", "returnTime", "description"].forEach((field) => {
+      if (req.body[field] !== undefined) incident[field] = req.body[field];
+    });
+    if (req.body.type && INCIDENT_TYPES[req.body.type]) incident.type = req.body.type;
+    if (Array.isArray(req.body.participantIds)) {
+      incident.participantIds = participantIdsForSave(req.body.participantIds, incident.participantIds);
+    }
+    store.persist();
+    res.json(incident);
+  } catch (error) {
+    sendError(res, error);
   }
-  ["name", "location", "date", "departureTime", "returnTime", "description"].forEach((field) => {
-    if (req.body[field] !== undefined) incident[field] = req.body[field];
-  });
-  if (req.body.type && INCIDENT_TYPES[req.body.type]) incident.type = req.body.type;
-  if (Array.isArray(req.body.participantIds)) {
-    incident.participantIds = req.body.participantIds.map(Number);
-  }
-  store.persist();
-  res.json(incident);
 });
 
 app.delete("/api/incidents/:id", requireUnlock, (req, res) => {
@@ -620,6 +647,7 @@ app.post("/api/failures", requireUnlock, (req, res) => {
     const reporterMemberId = Number(req.body.reporterMemberId);
     const reporter = store.state.members.find((entry) => entry.id === reporterMemberId);
     if (!reporter) throw new Error("Wskaż osobę zgłaszającą.");
+    if (isDeceased(reporter)) throw new Error("Członek z funkcją Zmarli nie może zgłosić awarii sprzętu.");
     const failure = {
       id: store.nextId("failure"),
       inventoryId,

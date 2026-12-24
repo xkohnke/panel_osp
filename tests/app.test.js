@@ -223,6 +223,83 @@ describe("http api", () => {
     assert.equal(result.body.signature, undefined);
   });
 
+  it("keeps deceased members out of incident participants and failure reports", async () => {
+    const deceased = await json("/api/members", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ firstName: "Piotr", lastName: "Zmarły", functions: ["Zmarli"] }),
+    });
+    assert.equal(deceased.response.status, 200);
+
+    const living = await json("/api/members", { headers: { cookie } });
+    const firefighter = living.body.find((member) => member.functions.includes("Strażak"));
+    const inventory = await json("/api/inventory", { headers: { cookie } });
+    const incidents = await json("/api/incidents", { headers: { cookie } });
+
+    const blockedParticipant = await json("/api/incidents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({
+        name: "Ćwiczenia",
+        type: "ĆW",
+        participantIds: [deceased.body.id],
+      }),
+    });
+    assert.equal(blockedParticipant.response.status, 400);
+    assert.match(blockedParticipant.body.error, /Zmarli/);
+
+    const blockedUpdate = await json(`/api/incidents/${incidents.body[0].id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ participantIds: [firefighter.id, deceased.body.id] }),
+    });
+    assert.equal(blockedUpdate.response.status, 400);
+
+    const blockedFailure = await json("/api/failures", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({
+        inventoryId: inventory.body[0].id,
+        description: "Zgłoszenie od osoby zmarłej",
+        reporterMemberId: deceased.body.id,
+      }),
+    });
+    assert.equal(blockedFailure.response.status, 400);
+    assert.match(blockedFailure.body.error, /Zmarli/);
+
+    const allowed = await json(`/api/incidents/${incidents.body[0].id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ participantIds: [firefighter.id] }),
+    });
+    assert.equal(allowed.response.status, 200);
+    assert.deepEqual(allowed.body.participantIds, [firefighter.id]);
+
+    const former = await json("/api/members", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ firstName: "Ewa", lastName: "Lis", functions: ["Strażak"] }),
+    });
+    const historic = await json("/api/incidents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ name: "Pożar lasu", type: "P", participantIds: [former.body.id] }),
+    });
+    assert.deepEqual(historic.body.participantIds, [former.body.id]);
+    await json(`/api/members/${former.body.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ functions: ["Zmarli"] }),
+    });
+    const preserved = await json(`/api/incidents/${historic.body.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ participantIds: [firefighter.id] }),
+    });
+    assert.equal(preserved.response.status, 200);
+    assert.deepEqual(preserved.body.participantIds, [firefighter.id, former.body.id]);
+  });
+
   it("uses the unit logo as the application icon", async () => {
     const before = await fetch("http://127.0.0.1:3791/app-icon");
     assert.equal(before.status, 200);
