@@ -124,6 +124,9 @@ h1 { font-size: 1.6rem; }
 }
 
 .app-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -131,7 +134,7 @@ h1 { font-size: 1.6rem; }
   gap: 10px 22px;
   padding: 12px 18px;
   border-top: 1px solid var(--line);
-  background: rgba(18, 14, 12, 0.92);
+  background: rgba(18, 14, 12, 0.96);
   color: var(--muted);
   font-size: 0.92rem;
 }
