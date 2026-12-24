@@ -108,10 +108,23 @@ describe("http api", () => {
         inventoryId: item.body.id,
         description: "Brak ładowania",
         reporterMemberId: member.body.id,
-        signature: "data:image/png;base64,aaa",
+        signature: "Jan Nowak",
       }),
     });
     assert.equal(failure.body.resolved, false);
+    assert.equal(failure.body.signature, "Jan Nowak");
+
+    const second = await json("/api/members", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ firstName: "Anna", lastName: "Kowalska", functions: ["Strażak"] }),
+    });
+    const assigned = await json(`/api/inventory/${item.body.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ assignedMemberIds: [member.body.id, second.body.id] }),
+    });
+    assert.deepEqual(assigned.body.assignedMemberIds, [member.body.id, second.body.id]);
 
     const incident = await json("/api/incidents", {
       method: "POST",

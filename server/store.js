@@ -63,7 +63,28 @@ class Store {
     const buffer = fs.readFileSync(this.vaultPath);
     this.state = decryptJson(buffer, password);
     this.password = password;
+    this.normalizeAssignments();
     this.writeMeta({ unitName: this.state.unitName });
+  }
+
+  normalizeAssignments() {
+    if (!this.state || !Array.isArray(this.state.inventory)) return;
+    for (const item of this.state.inventory) {
+      const ids = Array.isArray(item.assignedMemberIds)
+        ? item.assignedMemberIds
+        : item.assignedMemberId
+          ? [item.assignedMemberId]
+          : [];
+      item.assignedMemberIds = [...new Set(ids.map(Number).filter((id) => Number.isFinite(id) && id > 0))];
+      delete item.assignedMemberId;
+    }
+    if (Array.isArray(this.state.members)) {
+      for (const member of this.state.members) {
+        member.equipmentIds = this.state.inventory
+          .filter((item) => item.assignedMemberIds.includes(member.id))
+          .map((item) => item.id);
+      }
+    }
   }
 
   lock() {
@@ -105,6 +126,7 @@ class Store {
     }
     this.state = state;
     this.password = password;
+    this.normalizeAssignments();
     this.persist();
   }
 

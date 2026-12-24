@@ -84,6 +84,27 @@ function memberName(member) {
   return member ? `${member.lastName} ${member.firstName}` : "—";
 }
 
+function itemAssigneeIds(item) {
+  if (Array.isArray(item.assignedMemberIds)) return item.assignedMemberIds;
+  return item.assignedMemberId ? [item.assignedMemberId] : [];
+}
+
+function itemAssigneeNames(item) {
+  const names = itemAssigneeIds(item)
+    .map((id) => state.members.find((member) => member.id === id))
+    .filter(Boolean)
+    .map(memberName);
+  return names.length ? names.join(", ") : "Magazyn jednostki";
+}
+
+function signatureHtml(signature) {
+  const value = String(signature || "");
+  if (value.startsWith("data:image/")) {
+    return `<img class="legacy-sign" src="${value}" alt="Podpis graficzny" />`;
+  }
+  return escapeHtml(value || "—");
+}
+
 function initials(member) {
   return `${(member.firstName || "?").slice(0, 1)}${(member.lastName || "?").slice(0, 1)}`.toUpperCase();
 }
@@ -289,6 +310,7 @@ function renderStart() {
               <strong>${escapeHtml(item.equipmentName)}</strong>
               <div class="muted">${escapeHtml(item.description)}</div>
               <div class="muted">Zgłosił: ${escapeHtml(item.reporterName)}</div>
+              <div class="muted signature-line">Podpis: ${signatureHtml(item.signature)}</div>
             </div>
             <button class="btn ok" data-fail-resolve="${item.id}">Zamknij</button>
           </div>
@@ -525,7 +547,7 @@ function memberTrainingsHtml(member) {
 }
 
 function memberEquipmentHtml(member) {
-  const assigned = state.inventory.filter((item) => member.equipmentIds.includes(item.id) || item.assignedMemberId === member.id);
+  const assigned = state.inventory.filter((item) => member.equipmentIds.includes(item.id) || itemAssigneeIds(item).includes(member.id));
   const available = state.inventory.filter((item) => !assigned.some((entry) => entry.id === item.id));
   return `
     <form id="assign-form" class="row">
@@ -651,7 +673,7 @@ function bindMemberCard(member) {
       if (!inventoryId) return;
       await api(`/api/inventory/${inventoryId}`, {
         method: "PUT",
-        body: JSON.stringify({ assignedMemberId: member.id }),
+        body: JSON.stringify({ addMemberId: member.id }),
       });
       await loadInventory();
       await loadMembers();
@@ -662,7 +684,7 @@ function bindMemberCard(member) {
     button.addEventListener("click", async () => {
       await api(`/api/inventory/${button.dataset.unassign}`, {
         method: "PUT",
-        body: JSON.stringify({ assignedMemberId: null }),
+        body: JSON.stringify({ removeMemberId: member.id }),
       });
       await loadInventory();
       await loadMembers();
@@ -876,13 +898,13 @@ function renderInventory() {
 }
 
 function inventoryCardHtml(item) {
-  const holder = state.members.find((member) => member.id === item.assignedMemberId);
+  const assigneeIds = itemAssigneeIds(item);
   return `
     <div class="row">
       <div class="grow">
         <h2>${escapeHtml(item.name)}</h2>
         <div class="muted">Numer identyfikacyjny: <strong>${escapeHtml(item.code)}</strong></div>
-        <div class="muted">Na stanie: ${escapeHtml(memberName(holder))}</div>
+        <div class="muted">Na stanie: ${escapeHtml(itemAssigneeNames(item))}</div>
       </div>
       <img class="qr" src="/api/inventory/${item.id}/qr" alt="Kod QR" />
     </div>
@@ -890,11 +912,15 @@ function inventoryCardHtml(item) {
       <label>Nazwa</label><input name="name" value="${escapeHtml(item.name)}" />
       <label>Kategoria</label><input name="category" value="${escapeHtml(item.category)}" />
       <label>Opis</label><textarea name="description">${escapeHtml(item.description)}</textarea>
-      <label>Przypisany członek</label>
-      <select name="assignedMemberId">
-        <option value="">Magazyn jednostki</option>
-        ${state.members.map((member) => `<option value="${member.id}" ${item.assignedMemberId === member.id ? "selected" : ""}>${escapeHtml(memberName(member))}</option>`).join("")}
-      </select>
+      <label>Przypisani członkowie</label>
+      <div class="plain-list">
+        ${state.members.map((member) => `
+          <label class="plain-item">
+            <input type="checkbox" name="assignedMemberIds" value="${member.id}" ${assigneeIds.includes(member.id) ? "checked" : ""} />
+            <span>${escapeHtml(memberName(member))}</span>
+          </label>
+        `).join("") || `<div class="empty">Najpierw dodaj członków jednostki.</div>`}
+      </div>
       <div class="row" style="margin-top:12px">
         <button class="btn" type="submit">Zapisz</button>
         <button class="btn danger" type="button" id="delete-item">Usuń</button>
@@ -909,9 +935,8 @@ function inventoryCardHtml(item) {
         ${state.members.map((member) => `<option value="${member.id}">${escapeHtml(memberName(member))}</option>`).join("")}
       </select>
       <label>Podpis osoby zgłaszającej</label>
-      <canvas class="sign-pad" id="sign-pad" width="600" height="160"></canvas>
+      <input name="signature" required placeholder="Imię i nazwisko" />
       <div class="row" style="margin-top:8px">
-        <button class="btn secondary" type="button" id="clear-sign">Wyczyść podpis</button>
         <button class="btn" type="submit">Wyślij zgłoszenie</button>
       </div>
     </form>
@@ -929,7 +954,7 @@ function bindInventoryCard(item) {
         name: data.get("name"),
         category: data.get("category"),
         description: data.get("description"),
-        assignedMemberId: data.get("assignedMemberId") || null,
+        assignedMemberIds: data.getAll("assignedMemberIds").map(Number),
       }),
     });
     await loadInventory();
@@ -942,79 +967,27 @@ function bindInventoryCard(item) {
     state.selectedInventoryId = null;
     navigate("/inwentarz");
   });
-  const canvas = $("#sign-pad");
-  const pad = bindSignature(canvas);
-  $("#clear-sign").addEventListener("click", () => pad.clear());
   $("#failure-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (pad.isEmpty()) {
+    const data = new FormData(event.target);
+    const signature = String(data.get("signature") || "").trim();
+    if (!signature) {
       setFlash("", "Zgłoszenie wymaga podpisu.");
       render();
       return;
     }
-    const data = new FormData(event.target);
     await api("/api/failures", {
       method: "POST",
       body: JSON.stringify({
         inventoryId: item.id,
         description: data.get("description"),
         reporterMemberId: Number(data.get("reporterMemberId")),
-        signature: pad.toDataUrl(),
+        signature,
       }),
     });
     setFlash("Zgłoszenie awarii zostało zapisane i jest widoczne na ekranie startowym.");
     render();
   });
-}
-
-function bindSignature(canvas) {
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#f7f1ea";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = "#1b1412";
-  ctx.lineWidth = 2;
-  ctx.lineCap = "round";
-  let drawing = false;
-  let empty = true;
-  const pos = (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const point = event.touches ? event.touches[0] : event;
-    return {
-      x: ((point.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((point.clientY - rect.top) / rect.height) * canvas.height,
-    };
-  };
-  const start = (event) => {
-    drawing = true;
-    const point = pos(event);
-    ctx.beginPath();
-    ctx.moveTo(point.x, point.y);
-    event.preventDefault();
-  };
-  const move = (event) => {
-    if (!drawing) return;
-    const point = pos(event);
-    ctx.lineTo(point.x, point.y);
-    ctx.stroke();
-    empty = false;
-    event.preventDefault();
-  };
-  const end = () => { drawing = false; };
-  canvas.addEventListener("mousedown", start);
-  canvas.addEventListener("mousemove", move);
-  window.addEventListener("mouseup", end);
-  canvas.addEventListener("touchstart", start, { passive: false });
-  canvas.addEventListener("touchmove", move, { passive: false });
-  canvas.addEventListener("touchend", end);
-  return {
-    clear() {
-      ctx.fillStyle = "#f7f1ea";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      empty = true;
-    },
-    isEmpty() { return empty; },
-    toDataUrl() { return canvas.toDataURL("image/png"); },
-  };
 }
 
 function renderSettings() {

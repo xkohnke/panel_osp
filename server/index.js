@@ -67,6 +67,21 @@ function memberPublic(member) {
   return member;
 }
 
+function uniqueMemberIds(ids) {
+  return [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((id) => Number.isFinite(id) && id > 0))];
+}
+
+function syncInventoryAssignments(item, memberIds) {
+  item.assignedMemberIds = uniqueMemberIds(memberIds).filter((id) =>
+    store.state.members.some((member) => member.id === id)
+  );
+  delete item.assignedMemberId;
+  store.state.members.forEach((member) => {
+    member.equipmentIds = member.equipmentIds.filter((itemId) => itemId !== item.id);
+    if (item.assignedMemberIds.includes(member.id)) member.equipmentIds.push(item.id);
+  });
+}
+
 function dashboardPayload() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -268,6 +283,9 @@ app.delete("/api/members/:id", requireUnlock, (req, res) => {
   store.state.incidents.forEach((incident) => {
     incident.participantIds = incident.participantIds.filter((memberId) => memberId !== id);
   });
+  store.state.inventory.forEach((item) => {
+    item.assignedMemberIds = (item.assignedMemberIds || []).filter((memberId) => memberId !== id);
+  });
   store.persist();
   res.json({ ok: true });
 });
@@ -444,14 +462,16 @@ app.post("/api/inventory", requireUnlock, (req, res) => {
       name,
       category: String(req.body.category || "").trim(),
       description: String(req.body.description || "").trim(),
-      assignedMemberId: req.body.assignedMemberId ? Number(req.body.assignedMemberId) : null,
+      assignedMemberIds: [],
       createdAt: new Date().toISOString(),
     };
     store.state.inventory.push(item);
-    if (item.assignedMemberId) {
-      const member = store.state.members.find((entry) => entry.id === item.assignedMemberId);
-      if (member && !member.equipmentIds.includes(item.id)) member.equipmentIds.push(item.id);
-    }
+    const initialIds = req.body.assignedMemberIds !== undefined
+      ? req.body.assignedMemberIds
+      : req.body.assignedMemberId
+        ? [req.body.assignedMemberId]
+        : [];
+    syncInventoryAssignments(item, initialIds);
     store.persist();
     res.json(item);
   } catch (error) {
@@ -486,16 +506,17 @@ app.put("/api/inventory/:id", requireUnlock, (req, res) => {
   ["name", "category", "description"].forEach((field) => {
     if (req.body[field] !== undefined) item[field] = req.body[field];
   });
-  if (req.body.assignedMemberId !== undefined) {
-    const nextId = req.body.assignedMemberId ? Number(req.body.assignedMemberId) : null;
-    store.state.members.forEach((member) => {
-      member.equipmentIds = member.equipmentIds.filter((id) => id !== item.id);
-    });
-    item.assignedMemberId = nextId;
-    if (nextId) {
-      const member = store.state.members.find((entry) => entry.id === nextId);
-      if (member && !member.equipmentIds.includes(item.id)) member.equipmentIds.push(item.id);
-    }
+  if (req.body.assignedMemberIds !== undefined) {
+    syncInventoryAssignments(item, req.body.assignedMemberIds);
+  } else if (req.body.addMemberId) {
+    syncInventoryAssignments(item, [...(item.assignedMemberIds || []), Number(req.body.addMemberId)]);
+  } else if (req.body.removeMemberId) {
+    syncInventoryAssignments(
+      item,
+      (item.assignedMemberIds || []).filter((id) => id !== Number(req.body.removeMemberId))
+    );
+  } else if (req.body.assignedMemberId !== undefined) {
+    syncInventoryAssignments(item, req.body.assignedMemberId ? [req.body.assignedMemberId] : []);
   }
   store.persist();
   res.json(item);
@@ -541,8 +562,8 @@ app.post("/api/failures", requireUnlock, (req, res) => {
     const reporterMemberId = Number(req.body.reporterMemberId);
     const reporter = store.state.members.find((entry) => entry.id === reporterMemberId);
     if (!reporter) throw new Error("Wskaż osobę zgłaszającą.");
-    const signature = String(req.body.signature || "");
-    if (!signature.startsWith("data:image/")) {
+    const signature = String(req.body.signature || "").trim();
+    if (!signature) {
       throw new Error("Zgłoszenie wymaga podpisu osoby zgłaszającej.");
     }
     const failure = {
