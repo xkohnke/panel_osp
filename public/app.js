@@ -101,6 +101,25 @@ function initials(member) {
   return `${(member.firstName || "?").slice(0, 1)}${(member.lastName || "?").slice(0, 1)}`.toUpperCase();
 }
 
+function appIconUrl() {
+  const stamp = state.status?.logoUpdatedAt || "default";
+  return `/app-icon?v=${encodeURIComponent(stamp)}`;
+}
+
+function brandMarkHtml() {
+  if (state.status?.hasLogo) {
+    return `<img class="brand-mark" src="${appIconUrl()}" alt="Logo jednostki" />`;
+  }
+  return `<div class="brand-mark">OSP</div>`;
+}
+
+function applyAppIcon() {
+  const href = appIconUrl();
+  document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((link) => {
+    link.setAttribute("href", href);
+  });
+}
+
 function typeBadge(type) {
   const cls = type === "P" ? "p" : type === "ĆW" ? "cw" : "mz";
   return `<span class="badge ${cls}">${escapeHtml(type)}</span>`;
@@ -108,6 +127,7 @@ function typeBadge(type) {
 
 async function refreshStatus() {
   state.status = await api("/api/status");
+  applyAppIcon();
 }
 
 async function loadDashboard() {
@@ -156,7 +176,7 @@ function renderGate() {
     <div class="gate">
       <form class="gate-card" id="gate-form">
         <div class="brand">
-          <div class="brand-mark">OSP</div>
+          ${brandMarkHtml()}
           <div>
             <h1>${initialized ? "Odblokuj Panel OSP" : "Pierwsze uruchomienie"}</h1>
             <p class="muted">${initialized ? escapeHtml(state.status.unitName) : "Ustaw nazwę jednostki i hasło szyfrujące dane."}</p>
@@ -219,7 +239,7 @@ function shell(content) {
     <div class="shell">
       <aside class="nav">
         <div class="brand">
-          <div class="brand-mark">OSP</div>
+          ${brandMarkHtml()}
           <div>
             <strong>${escapeHtml(state.status.unitName)}</strong>
             <div class="muted">Panel jednostki</div>
@@ -984,6 +1004,21 @@ function renderSettings() {
     </div>
     <div class="grid-2">
       <section class="panel">
+        <h2>Logo jednostki</h2>
+        <p class="muted">Wgrane logo staje się ikoną aplikacji w karcie przeglądarki, na ekranie blokady i w menu.</p>
+        <div class="row" style="align-items:center; margin-bottom:12px">
+          ${settings.hasLogo
+            ? `<img class="logo-preview" src="${appIconUrl()}" alt="Aktualne logo jednostki" />`
+            : `<div class="logo-preview">OSP</div>`}
+        </div>
+        <form id="logo-form">
+          <label>Plik logo</label>
+          <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif" required />
+          <button class="btn" type="submit" style="margin-top:12px">Ustaw jako ikonę aplikacji</button>
+        </form>
+        ${settings.hasLogo ? `<button class="btn secondary" id="logo-reset" type="button" style="margin-top:12px">Przywróć domyślną ikonę</button>` : ""}
+      </section>
+      <section class="panel">
         <h2>Dostęp w sieci lokalnej</h2>
         <p class="muted">Otwórz jeden z adresów na telefonie lub tablecie podłączonym do tej samej sieci.</p>
         ${settings.lanUrls.map((url) => `<div class="plain-item"><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></div>`).join("")}
@@ -1042,6 +1077,42 @@ function renderSettings() {
     </div>
   `);
 
+  $("#logo-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = new FormData(event.target).get("logo");
+    if (!file || !file.size) {
+      setFlash("", "Wybierz plik logo.");
+      render();
+      return;
+    }
+    try {
+      const body = new FormData();
+      body.append("logo", file);
+      await api("/api/settings/logo", { method: "POST", body });
+      await refreshStatus();
+      await loadSettings();
+      setFlash("Logo jednostki jest teraz ikoną aplikacji.");
+      render();
+    } catch (error) {
+      setFlash("", error.message);
+      render();
+    }
+  });
+  const logoReset = $("#logo-reset");
+  if (logoReset) {
+    logoReset.addEventListener("click", async () => {
+      try {
+        await api("/api/settings/logo", { method: "DELETE" });
+        await refreshStatus();
+        await loadSettings();
+        setFlash("Przywrócono domyślną ikonę aplikacji.");
+        render();
+      } catch (error) {
+        setFlash("", error.message);
+        render();
+      }
+    });
+  }
   $("#unit-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(event.target);
