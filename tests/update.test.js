@@ -6,7 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { syncToRemote } = require("../server/update");
+const { syncToRemote, readLocalVersion, appVersionStatus } = require("../server/update");
 
 function git(cwd, args) {
   return execFileSync("git", args, {
@@ -29,6 +29,17 @@ function commitFile(repo, name, contents, message) {
 }
 
 describe("update", () => {
+  it("reads the local application version and the latest version from GitHub", async () => {
+    const repoRoot = path.resolve(__dirname, "..");
+    assert.equal(readLocalVersion(repoRoot), require("../package.json").version);
+    const status = await appVersionStatus(repoRoot, "xkohnke/panel_osp", "main");
+    assert.equal(status.currentVersion, require("../package.json").version);
+    assert.match(status.currentCommit, /^[0-9a-f]{7,}$/);
+    assert.equal(status.latestError, "");
+    assert.match(status.latestVersion, /^\d+\.\d+\.\d+$/);
+    assert.match(status.latestCommit, /^[0-9a-f]{7}$/);
+  });
+
   it("updates a diverged checkout to GitHub and keeps local unit data", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "osp-update-"));
     const remote = path.join(root, "remote");

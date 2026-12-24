@@ -446,6 +446,14 @@ describe("http api", () => {
     assert.equal(html.includes("Uzupełnij pola i wydrukuj wniosek."), false);
   });
 
+  it("shows the current application version and the latest GitHub version", async () => {
+    const status = await json("/api/update/status", { headers: { cookie } });
+    assert.equal(status.response.status, 200);
+    assert.equal(status.body.currentVersion, require("../package.json").version);
+    assert.match(status.body.latestVersion, /^\d+\.\d+\.\d+$/);
+    assert.equal(status.body.latestError, "");
+  });
+
   it("serves the Władysławowo equivalent request template by default", async () => {
     await json("/api/settings", {
       method: "PUT",

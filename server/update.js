@@ -1,6 +1,7 @@
 "use strict";
 
 const { execFile } = require("child_process");
+const fs = require("fs");
 const path = require("path");
 
 function run(command, args, cwd) {
@@ -28,6 +29,98 @@ async function isAncestor(repoRoot, maybeAncestor, descendant) {
 async function hasTrackedChanges(repoRoot) {
   const status = await run("git", ["status", "--porcelain", "--untracked-files=no"], repoRoot);
   return Boolean(status);
+}
+
+function readLocalVersion(repoRoot) {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"));
+    return String(pkg.version || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function safeGithubRepo(repo) {
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(String(repo || "")) ? String(repo) : "";
+}
+
+function safeGithubBranch(branch) {
+  const value = String(branch || "");
+  return /^[A-Za-z0-9._/-]+$/.test(value) && !value.includes("..") ? value : "";
+}
+
+async function fetchGithub(url, asJson) {
+  const response = await fetch(url, {
+    headers: {
+      Accept: asJson ? "application/vnd.github+json" : "application/json",
+      "User-Agent": "panel-osp",
+    },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    throw new Error(`GitHub zwrócił błąd ${response.status}.`);
+  }
+  return asJson ? response.json() : response.text();
+}
+
+async function readRemoteVersion(repo, branch) {
+  const safeRepo = safeGithubRepo(repo);
+  const safeBranch = safeGithubBranch(branch);
+  if (!safeRepo || !safeBranch) {
+    throw new Error("Nieprawidłowe repozytorium albo gałąź GitHub.");
+  }
+  const pkg = JSON.parse(
+    await fetchGithub(`https://raw.githubusercontent.com/${safeRepo}/${safeBranch}/package.json`, false)
+  );
+  let commit = "";
+  try {
+    const info = await fetchGithub(
+      `https://api.github.com/repos/${safeRepo}/commits/${encodeURIComponent(safeBranch)}`,
+      true
+    );
+    commit = String(info.sha || "").slice(0, 7);
+  } catch {
+    commit = "";
+  }
+  return {
+    version: String(pkg.version || "").trim(),
+    commit,
+  };
+}
+
+async function appVersionStatus(repoRoot, repo, branch) {
+  const currentVersion = readLocalVersion(repoRoot);
+  let currentCommit = "";
+  try {
+    currentCommit = (await run("git", ["rev-parse", "HEAD"], repoRoot)).slice(0, 7);
+  } catch {
+    currentCommit = "";
+  }
+
+  let latestVersion = "";
+  let latestCommit = "";
+  let latestError = "";
+  try {
+    const remote = await readRemoteVersion(repo, branch);
+    latestVersion = remote.version;
+    latestCommit = remote.commit;
+  } catch (error) {
+    latestError = error.message || "Nie udało się odczytać wersji z GitHuba.";
+  }
+
+  const updateAvailable = Boolean(
+    (latestCommit && currentCommit && latestCommit !== currentCommit) ||
+      (latestVersion && currentVersion && latestVersion !== currentVersion)
+  );
+
+  return {
+    currentVersion,
+    currentCommit,
+    latestVersion,
+    latestCommit,
+    latestError,
+    updateAvailable,
+  };
 }
 
 async function gitStatus(repoRoot) {
@@ -94,5 +187,7 @@ module.exports = {
   syncToRemote,
   applyUpdate,
   scheduleRestart,
+  readLocalVersion,
+  appVersionStatus,
   repoRoot: path.resolve(__dirname, ".."),
 };
