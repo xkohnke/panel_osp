@@ -1,6 +1,15 @@
 @echo off
 setlocal EnableExtensions
-cd /d "%~dp0"
+if "%~1"=="" (
+  cd /d "%~dp0"
+  copy /y "%~f0" "%TEMP%\panel-osp-start.bat" >nul
+  if not errorlevel 1 (
+    call "%TEMP%\panel-osp-start.bat" "%~dp0"
+    exit /b %ERRORLEVEL%
+  )
+) else (
+  cd /d "%~1"
+)
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -61,6 +70,12 @@ set "EXITCODE=%ERRORLEVEL%"
 if "%EXITCODE%"=="75" (
   echo Ponowne uruchamianie po aktualizacji...
   goto run_server
+)
+node -e "fetch('http://127.0.0.1:3780/api/status').then(function(r){process.exit(r.ok?0:1)}).catch(function(){process.exit(1)})" >nul 2>nul
+if not errorlevel 1 (
+  echo Panel OSP dziala.
+  pause
+  exit /b 0
 )
 if not "%EXITCODE%"=="0" (
   echo Aplikacja zatrzymala sie z bledem.

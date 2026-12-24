@@ -1,6 +1,6 @@
 "use strict";
 
-const { execFile } = require("child_process");
+const { execFile, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
@@ -178,6 +178,21 @@ async function applyUpdate(repoRoot, branch) {
 const RESTART_EXIT_CODE = 75;
 
 function scheduleRestart() {
+  try {
+    if (process.env.OSP_NO_RELAUNCH === "1") {
+      throw new Error("skip relaunch");
+    }
+    const relaunch = spawn(process.execPath, [path.join(__dirname, "relaunch.js")], {
+      cwd: path.resolve(__dirname, ".."),
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      env: process.env,
+    });
+    relaunch.unref();
+  } catch {
+    // Jeśli proces pomocniczy nie wstanie, starter nadal może wznowić panel kodem 75.
+  }
   setTimeout(() => {
     process.exit(RESTART_EXIT_CODE);
   }, 800);

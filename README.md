@@ -43,7 +43,7 @@ W **Ustawieniach** można:
 
 ## Aktualizacja
 
-W **Ustawieniach** kliknij **Aktualizuj z GitHub**. Komputer musi mieć `git`, dostęp do repozytorium i uprawnienia do pobrania zmian. Po aktualizacji aplikacja uruchamia się ponownie. Dane jednostki w folderze `data` zostają na miejscu. Jeśli okno aplikacji zamknęło się po aktualizacji, kliknij ponownie `start.bat`.
+W **Ustawieniach** kliknij **Aktualizuj z GitHub**. Komputer musi mieć `git`, dostęp do repozytorium i uprawnienia do pobrania zmian. Po aktualizacji aplikacja uruchamia się ponownie sama. Dane jednostki w folderze `data` zostają na miejscu. Potem odśwież stronę w przeglądarce.
 
 Jeśli starsza wersja pokazuje błąd `Not possible to fast-forward`, w folderze aplikacji wykonaj jednorazowo:
 
