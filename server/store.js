@@ -5,6 +5,21 @@ const path = require("path");
 const { encryptJson, decryptJson } = require("./crypto");
 const { emptyState } = require("./defaults");
 
+const VAULT_MAGIC = Buffer.from("OSPVAULT1");
+
+function vaultLooksValid(vaultPath) {
+  if (!fs.existsSync(vaultPath)) return false;
+  try {
+    const fd = fs.openSync(vaultPath, "r");
+    const header = Buffer.alloc(VAULT_MAGIC.length);
+    const bytes = fs.readSync(fd, header, 0, VAULT_MAGIC.length, 0);
+    fs.closeSync(fd);
+    return bytes === VAULT_MAGIC.length && header.equals(VAULT_MAGIC);
+  } catch {
+    return false;
+  }
+}
+
 class Store {
   constructor(dataDir) {
     this.dataDir = dataDir;
@@ -19,7 +34,22 @@ class Store {
   }
 
   isInitialized() {
+    return vaultLooksValid(this.vaultPath);
+  }
+
+  vaultPresent() {
     return fs.existsSync(this.vaultPath);
+  }
+
+  removeVaultFiles() {
+    for (const file of [this.vaultPath, `${this.vaultPath}.tmp`, this.metaPath]) {
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    }
+  }
+
+  reset() {
+    this.lock();
+    this.removeVaultFiles();
   }
 
   isUnlocked() {
@@ -46,6 +76,7 @@ class Store {
     if (this.isInitialized()) {
       throw new Error("Aplikacja jest już skonfigurowana.");
     }
+    this.removeVaultFiles();
     if (!password || String(password).length < 8) {
       throw new Error("Hasło musi mieć co najmniej 8 znaków.");
     }
