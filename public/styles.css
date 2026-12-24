@@ -193,6 +193,12 @@ input[type="file"] {
 }
 
 textarea { min-height: 90px; resize: vertical; }
+.code-editor {
+  min-height: 280px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  white-space: pre;
+}
 
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .stack { display: grid; gap: 8px; }

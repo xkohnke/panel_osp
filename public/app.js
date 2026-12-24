@@ -764,6 +764,7 @@ function renderIncidents() {
         <h1>Akcje ratowniczo-gaśnicze</h1>
         <p class="muted">Ewidencja zdarzeń jednostki.</p>
       </div>
+      <button class="btn gold" type="button" id="print-equivalent">Drukuj wniosek o ekwiwalent</button>
     </div>
     <form id="add-incident-form" class="row" style="margin-bottom:12px">
       <input class="grow" name="name" placeholder="Nazwa zdarzenia" required />
@@ -793,6 +794,14 @@ function renderIncidents() {
       </section>
     </div>
   `);
+  $("#print-equivalent").addEventListener("click", () => {
+    const incidentId = state.selectedIncidentId ? `?incidentId=${state.selectedIncidentId}` : "";
+    const popup = window.open(`/wniosek/ekwiwalent${incidentId}`, "osp-equivalent-form", "width=900,height=1000");
+    if (!popup) {
+      setFlash("", "Przeglądarka zablokowała osobne okno wniosku. Zezwól na wyskakujące okna.");
+      render();
+    }
+  });
   $("#add-incident-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(event.target);
@@ -1068,8 +1077,10 @@ function renderSettings() {
       </section>
       <section class="panel">
         <h2>Dostęp w sieci lokalnej</h2>
-        <p class="muted">Otwórz jeden z adresów na telefonie lub tablecie podłączonym do tej samej sieci.</p>
-        ${settings.lanUrls.map((url) => `<div class="plain-item"><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></div>`).join("")}
+        <p class="muted">Na telefonie lub tablecie w tej samej sieci otwórz poniższy adres. Pomijamy karty wirtualne i adresy, których inne urządzenia nie widzą.</p>
+        <div class="plain-item"><strong>Adres dla innych urządzeń</strong><div><a href="${escapeHtml(settings.recommendedUrl || "")}">${escapeHtml(settings.recommendedUrl || "brak adresu sieci lokalnej")}</a></div></div>
+        ${(settings.lanUrls || []).filter((url) => url !== settings.recommendedUrl).map((url) => `<div class="plain-item"><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></div>`).join("")}
+        <div class="plain-item"><span class="muted">Tylko na tym komputerze:</span> <a href="${escapeHtml(settings.localUrl || "http://localhost:3780")}">${escapeHtml(settings.localUrl || "http://localhost:3780")}</a></div>
         <form id="unit-form">
           <label>Adres używany w kodach QR</label>
           <select name="lanHost">
@@ -1088,6 +1099,18 @@ function renderSettings() {
           <label>Gałąź</label>
           <input name="githubBranch" value="${escapeHtml(settings.settings.githubBranch)}" />
           <button class="btn" type="submit" style="margin-top:12px">Zapisz ustawienia</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>Wniosek o ekwiwalent</h2>
+        <p class="muted">Wklej kod HTML wyglądu wniosku. Pola <code>input</code> i <code>textarea</code> będzie można uzupełnić w osobnym oknie. Dostępne znaczniki: {{unitName}}, {{incidentNumber}}, {{incidentName}}, {{incidentTypeLabel}}, {{location}}, {{date}}, {{departureTime}}, {{returnTime}}, {{description}}, {{participants}}, {{today}}.</p>
+        <form id="equivalent-form">
+          <label>Kod HTML wniosku</label>
+          <textarea name="equivalentFormHtml" class="code-editor">${escapeHtml(settings.equivalentFormHtml || "")}</textarea>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" type="submit">Zapisz wygląd wniosku</button>
+            <button class="btn secondary" type="button" id="equivalent-reset">Przywróć domyślny wzór</button>
+          </div>
         </form>
       </section>
       <section class="panel">
@@ -1161,6 +1184,20 @@ function renderSettings() {
       }
     });
   }
+  $("#equivalent-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const equivalentFormHtml = new FormData(event.target).get("equivalentFormHtml");
+    await api("/api/settings", { method: "PUT", body: JSON.stringify({ equivalentFormHtml }) });
+    await loadSettings();
+    setFlash("Zapisano wygląd wniosku o ekwiwalent.");
+    render();
+  });
+  $("#equivalent-reset").addEventListener("click", async () => {
+    await api("/api/settings", { method: "PUT", body: JSON.stringify({ equivalentFormHtml: "" }) });
+    await loadSettings();
+    setFlash("Przywrócono domyślny wzór wniosku.");
+    render();
+  });
   $("#unit-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(event.target);

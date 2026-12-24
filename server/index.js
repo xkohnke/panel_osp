@@ -8,7 +8,8 @@ const multer = require("multer");
 const QRCode = require("qrcode");
 const { Store } = require("./store");
 const { MEMBER_FUNCTIONS, INCIDENT_TYPES, PREDEFINED_TRAININGS } = require("./defaults");
-const { publicBaseUrls, lanCandidates, qrBaseUrl, normalizeHost } = require("./network");
+const { publicBaseUrls, lanCandidates, reachableLanCandidates, lanAccessInfo, qrBaseUrl, normalizeHost } = require("./network");
+const { DEFAULT_EQUIVALENT_HTML, renderEquivalentForm } = require("./equivalent");
 const { writeBackupFile } = require("./backup");
 const update = require("./update");
 const {
@@ -186,7 +187,7 @@ app.get("/api/status", (req, res) => {
     unitName: store.isUnlocked() ? store.state.unitName : meta.unitName,
     ...iconStatus(),
     port: PORT,
-    lanUrls: publicBaseUrls(PORT),
+    lanUrls: lanAccessInfo(PORT, "").lanUrls,
     functions: MEMBER_FUNCTIONS,
     incidentTypes: INCIDENT_TYPES,
     trainings: PREDEFINED_TRAININGS,
@@ -679,9 +680,10 @@ app.get("/api/settings", requireUnlock, (req, res) => {
     unitName: store.state.unitName,
     settings: store.state.settings,
     ...iconStatus(),
-    lanUrls: publicBaseUrls(PORT),
-    lanCandidates: lanCandidates(),
+    ...lanAccessInfo(PORT, store.state.settings.lanHost),
+    lanCandidates: reachableLanCandidates(),
     qrBaseUrl: currentQrBase(req),
+    equivalentFormHtml: store.state.settings.equivalentFormHtml || DEFAULT_EQUIVALENT_HTML,
     port: PORT,
   });
 });
@@ -693,6 +695,9 @@ app.put("/api/settings", requireUnlock, (req, res) => {
     if (req.body.lanHost !== undefined) store.state.settings.lanHost = normalizeHost(req.body.lanHost);
     if (req.body.githubRepo) store.state.settings.githubRepo = String(req.body.githubRepo).trim();
     if (req.body.githubBranch) store.state.settings.githubBranch = String(req.body.githubBranch).trim();
+    if (req.body.equivalentFormHtml !== undefined) {
+      store.state.settings.equivalentFormHtml = String(req.body.equivalentFormHtml);
+    }
     store.persist();
     res.json({ unitName: store.state.unitName, settings: store.state.settings });
   } catch (error) {
@@ -797,6 +802,21 @@ app.post("/api/update", requireUnlock, async (req, res) => {
   }
 });
 
+app.get("/wniosek/ekwiwalent", requireUnlock, (req, res) => {
+  const incidentId = Number(req.query.incidentId);
+  const incident = Number.isFinite(incidentId)
+    ? store.state.incidents.find((item) => item.id === incidentId)
+    : null;
+  const html = renderEquivalentForm(
+    store.state.settings.equivalentFormHtml || DEFAULT_EQUIVALENT_HTML,
+    store.state,
+    incident || null
+  );
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.send(html);
+});
+
 app.get(["/e/:code", "/czlonkowie", "/akcje", "/inwentarz", "/ustawienia"], (req, res) => {
   res.sendFile(path.join(ROOT, "public", "index.html"));
 });
@@ -804,9 +824,10 @@ app.get(["/e/:code", "/czlonkowie", "/akcje", "/inwentarz", "/ustawienia"], (req
 function start() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   return app.listen(PORT, HOST, () => {
-    const urls = publicBaseUrls(PORT);
+    const access = lanAccessInfo(PORT, "");
     console.log(`Panel OSP działa na:`);
-    urls.forEach((url) => console.log(`  ${url}`));
+    console.log(`  ${access.localUrl}`);
+    access.lanUrls.forEach((url) => console.log(`  ${url}`));
   });
 }
 
