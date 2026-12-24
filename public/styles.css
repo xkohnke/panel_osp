@@ -233,6 +233,17 @@ textarea { min-height: 90px; resize: vertical; }
   white-space: pre;
 }
 
+.equivalent-editor { margin-top: 16px; }
+.equivalent-toolbar { margin-bottom: 12px; }
+.equivalent-preview {
+  width: 100%;
+  min-height: 520px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.hidden { display: none !important; }
+
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .stack { display: grid; gap: 8px; }
 .grow { flex: 1; }

@@ -101,17 +101,8 @@ function equivalentValues(state, incident) {
 function renderEquivalentForm(template, state, incident) {
   const source = sanitizeTemplate(template || DEFAULT_EQUIVALENT_HTML);
   const filled = applyPlaceholders(source, equivalentValues(state, incident));
-  const toolbar = `
-    <div class="osp-print-bar" style="position:sticky;top:0;background:#fff;padding:8px 0 12px;border-bottom:1px solid #ccc;margin-bottom:16px;font-family:Segoe UI,sans-serif">
-      <button type="button" onclick="window.print()" style="padding:8px 14px;font:inherit;cursor:pointer">Drukuj</button>
-      <span style="margin-left:8px;color:#444">Uzupełnij pola i wydrukuj wniosek.</span>
-    </div>
-    <style>@media print { .osp-print-bar { display: none !important; } }</style>
-  `;
-  if (/<body[^>]*>/i.test(filled)) {
-    return filled.replace(/<body[^>]*>/i, (match) => `${match}${toolbar}`);
-  }
-  return `<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8" /><title>Wniosek o ekwiwalent</title></head><body>${toolbar}${filled}</body></html>`;
+  if (/<html[\s>]/i.test(filled)) return filled;
+  return `<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8" /><title>Wniosek o ekwiwalent</title></head><body>${filled}</body></html>`;
 }
 
 module.exports = {

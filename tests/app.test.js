@@ -365,7 +365,9 @@ describe("http api", () => {
     assert.match(html, new RegExp(incident.number.replace("/", "\\/")));
     assert.match(html, /<input name="applicant"/);
     assert.equal(html.includes("<script>alert(1)</script>"), false);
-    assert.match(html, /window\.print/);
+    assert.equal(html.includes("osp-print-bar"), false);
+    assert.equal(html.includes("Uzupełnij pola i wydrukuj wniosek."), false);
+    assert.equal(html.includes("window.print"), false);
   });
 });
 
