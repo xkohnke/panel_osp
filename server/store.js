@@ -107,6 +107,7 @@ class Store {
     }
     if (typeof this.state.settings.logo !== "string") this.state.settings.logo = "";
     if (!this.state.settings.logoUpdatedAt) this.state.settings.logoUpdatedAt = null;
+    if (typeof this.state.settings.equivalentFormHtml !== "string") this.state.settings.equivalentFormHtml = "";
   }
 
   normalizeAssignments() {

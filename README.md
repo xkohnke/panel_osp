@@ -9,7 +9,7 @@ Aplikacja przeglądarkowa do zarządzania jednostką Ochotniczej Straży Pożarn
 3. Kliknij dwukrotnie `start.bat`.
 4. Przy pierwszym uruchomieniu ustaw nazwę jednostki i hasło szyfrujące dane. Przy kolejnych startach aplikacja prosi o to samo hasło.
 5. Jeśli na ekranie odblokowania nie znasz hasła, przywróć kopię `.ospbak` albo na komputerze jednostki wybierz **Rozpocznij od nowa**.
-6. Na innych urządzeniach w tej samej sieci otwórz adres LAN pokazany w zakładce **Ustawienia**, np. `http://192.168.1.20:3780`.
+6. Na innych urządzeniach w tej samej sieci otwórz **Adres dla innych urządzeń** pokazany w zakładce **Ustawienia**, np. `http://192.168.1.20:3780`.
 7. Jeśli kod QR otwiera zły adres, w **Ustawieniach** wybierz właściwy adres używany w kodach QR.
 
 Jeśli Windows zapyta o zaporę, zezwól Node.js na dostęp do sieci prywatnej. Port domyślny to `3780`.
@@ -18,7 +18,8 @@ Jeśli Windows zapyta o zaporę, zezwól Node.js na dostęp do sieci prywatnej. 
 
 - Ekran startowy: zbliżające się badania lekarskie, zadania i zgłoszenia awarii sprzętu
 - Ewidencja członków z kartą, zdjęciem, składką, szkoleniami i wyposażeniem
-- Akcje ratowniczo-gaśnicze z uczestnikami
+- Akcje ratowniczo-gaśnicze z uczestnikami i drukowaniem wniosku o ekwiwalent
+- Wygląd wniosku o ekwiwalent można ustawić w **Ustawieniach** jako kod HTML
 - Inwentarz z numerem identyfikacyjnym, kodem QR i możliwością przypisania jednego przedmiotu wielu osobom
 - Zgłoszenia usterek z imieniem i nazwiskiem osoby zgłaszającej
 - Logo jednostki jako ikona aplikacji
@@ -34,6 +35,7 @@ Dane są zapisywane w zaszyfrowanym pliku `data/osp.vault`. Hasło nie jest prze
 W **Ustawieniach** można:
 
 - wgrać logo jednostki i ustawić je jako ikonę aplikacji
+- wkleić kod HTML wniosku o ekwiwalent
 - pobrać kopię zapasową
 - przywrócić dane z wcześniej zapisanego pliku
 - wskazać folder, do którego aplikacja zapisze backup

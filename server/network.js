@@ -61,18 +61,39 @@ function lanAddresses(interfaces) {
   return lanCandidates(interfaces).map((item) => item.address);
 }
 
+function reachableLanCandidates(interfaces) {
+  return lanCandidates(interfaces).filter((item) => !item.virtual && !isLinkLocal(item.address));
+}
+
 function publicBaseUrls(port, interfaces) {
   const urls = [`http://localhost:${port}`];
-  for (const address of lanAddresses(interfaces)) {
-    urls.push(`http://${address}:${port}`);
+  for (const item of reachableLanCandidates(interfaces)) {
+    urls.push(`http://${item.address}:${port}`);
   }
   return urls;
 }
 
+function lanAccessInfo(port, configuredHost, interfaces) {
+  const localUrl = `http://localhost:${port}`;
+  const lanUrls = [];
+  const configured = normalizeHost(configuredHost);
+  if (configured && !isLoopbackHost(configured)) {
+    lanUrls.push(`http://${configured}:${port}`);
+  }
+  for (const item of reachableLanCandidates(interfaces)) {
+    const url = `http://${item.address}:${port}`;
+    if (!lanUrls.includes(url)) lanUrls.push(url);
+  }
+  return {
+    localUrl,
+    recommendedUrl: lanUrls[0] || localUrl,
+    lanUrls,
+  };
+}
+
 function preferredLanAddress(interfaces) {
-  const candidates = lanCandidates(interfaces).filter((item) => !isLinkLocal(item.address));
-  const physical = candidates.find((item) => !item.virtual);
-  return (physical || candidates[0] || {}).address || "";
+  const candidates = reachableLanCandidates(interfaces);
+  return (candidates[0] || {}).address || "";
 }
 
 function preferredLanBase(port, interfaces) {
@@ -113,7 +134,9 @@ function qrBaseUrl({ port, configuredHost, requestHost, interfaces }) {
 module.exports = {
   lanCandidates,
   lanAddresses,
+  reachableLanCandidates,
   publicBaseUrls,
+  lanAccessInfo,
   preferredLanAddress,
   preferredLanBase,
   qrBaseUrl,

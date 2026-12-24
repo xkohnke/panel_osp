@@ -343,6 +343,30 @@ describe("http api", () => {
     const dash = await json("/api/dashboard", { headers: { cookie } });
     assert.equal(dash.body.unitName, "OSP Lipinki");
   });
+
+  it("opens a fillable equivalent request from a saved HTML template", async () => {
+    const incidents = await json("/api/incidents", { headers: { cookie } });
+    const incident = incidents.body[0];
+    const custom = "<html><body><h1>{{unitName}}</h1><input name=\"applicant\" /><p>{{incidentNumber}}</p><script>alert(1)</script></body></html>";
+    const saved = await json("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ equivalentFormHtml: custom }),
+    });
+    assert.equal(saved.response.status, 200);
+
+    const page = await fetch(`http://127.0.0.1:3791/wniosek/ekwiwalent?incidentId=${incident.id}`, {
+      headers: { cookie },
+    });
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get("content-type") || "", /text\/html/);
+    const html = await page.text();
+    assert.match(html, /OSP Lipinki/);
+    assert.match(html, new RegExp(incident.number.replace("/", "\\/")));
+    assert.match(html, /<input name="applicant"/);
+    assert.equal(html.includes("<script>alert(1)</script>"), false);
+    assert.match(html, /window\.print/);
+  });
 });
 
 describe("store vault header", () => {
