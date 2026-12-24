@@ -302,4 +302,57 @@ describe("http api", () => {
     const restoredIcon = await fetch("http://127.0.0.1:3791/app-icon");
     assert.equal(restoredIcon.headers.get("content-type"), "image/png");
   });
+
+  it("treats a missing vault as first launch and can reset leftover data", async () => {
+    const locked = await json("/api/status");
+    assert.equal(locked.body.initialized, true);
+    assert.equal(locked.body.canReset, true);
+
+    const backup = await fetch("http://127.0.0.1:3791/api/backup/download", { headers: { cookie } });
+    const backupBytes = Buffer.from(await backup.arrayBuffer());
+
+    const reset = await json("/api/setup/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(reset.response.status, 200);
+
+    const fresh = await json("/api/status");
+    assert.equal(fresh.body.initialized, false);
+    assert.equal(fresh.body.unlocked, false);
+
+    const setup = await json("/api/setup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unitName: "OSP Nowa", password: "nowehaslo" }),
+    });
+    assert.equal(setup.response.status, 200);
+    cookie = cookieFrom(setup.response);
+
+    await json("/api/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const restoreBody = new FormData();
+    restoreBody.append("backup", new Blob([backupBytes]), "kopia.ospbak");
+    restoreBody.append("password", "haslo1234");
+    const restored = await fetch("http://127.0.0.1:3791/api/backup/restore", {
+      method: "POST",
+      body: restoreBody,
+    });
+    assert.equal(restored.status, 200);
+    cookie = cookieFrom(restored);
+    const dash = await json("/api/dashboard", { headers: { cookie } });
+    assert.equal(dash.body.unitName, "OSP Lipinki");
+  });
+});
+
+describe("store vault header", () => {
+  it("does not treat a corrupt vault as an initialized panel", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "osp-corrupt-"));
+    fs.writeFileSync(path.join(dir, "osp.vault"), "not-a-vault");
+    const local = new Store(dir);
+    assert.equal(local.isInitialized(), false);
+    local.setup("OSP Test", "haslo1234");
+    assert.equal(local.isInitialized(), true);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 });

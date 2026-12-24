@@ -179,7 +179,9 @@ function renderGate() {
           ${brandMarkHtml()}
           <div>
             <h1>${initialized ? "Odblokuj Panel OSP" : "Pierwsze uruchomienie"}</h1>
-            <p class="muted">${initialized ? escapeHtml(state.status.unitName) : "Ustaw nazwę jednostki i hasło szyfrujące dane."}</p>
+            <p class="muted">${initialized
+              ? `${escapeHtml(state.status.unitName)}. Panel był już skonfigurowany. Wpisz hasło ustawione przy pierwszym uruchomieniu.`
+              : "Ustaw nazwę jednostki i hasło szyfrujące dane. To hasło będzie potrzebne przy każdym kolejnym uruchomieniu."}</p>
           </div>
         </div>
         ${flashHtml()}
@@ -192,6 +194,22 @@ function renderGate() {
         </div>
         <p class="muted" style="margin-top:16px">Aplikacja będzie dostępna także z innych urządzeń w tej samej sieci lokalnej.</p>
       </form>
+      ${initialized ? `
+        <div class="gate-card" style="margin-top:16px">
+          <h2>Nie pamiętam hasła</h2>
+          <p class="muted">Możesz przywrócić kopię zapasową albo, na komputerze jednostki, usunąć lokalne dane i przeprowadzić pierwsze uruchomienie od nowa.</p>
+          <form id="recover-form">
+            <label>Przywróć z pliku .ospbak</label>
+            <input type="file" name="backup" accept=".ospbak,application/octet-stream" required />
+            <label>Hasło kopii</label>
+            <input type="password" name="password" required minlength="8" />
+            <button class="btn secondary" type="submit" style="margin-top:12px">Odzyskaj dane</button>
+          </form>
+          ${state.status?.canReset ? `
+            <button class="btn danger" id="reset-btn" type="button" style="margin-top:16px">Rozpocznij od nowa</button>
+          ` : `<p class="muted" style="margin-top:16px">Reset danych można wykonać tylko na komputerze jednostki.</p>`}
+        </div>
+      ` : ""}
     </div>
   `;
   $("#gate-form").addEventListener("submit", async (event) => {
@@ -219,6 +237,36 @@ function renderGate() {
       render();
     }
   });
+  const recoverForm = $("#recover-form");
+  if (recoverForm) {
+    recoverForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await api("/api/backup/restore", { method: "POST", body: new FormData(event.target) });
+        setFlash("Przywrócono dane z kopii zapasowej.");
+        await bootApp();
+      } catch (error) {
+        setFlash("", error.message);
+        render();
+      }
+    });
+  }
+  const resetBtn = $("#reset-btn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", async () => {
+      if (!confirm("Usunąć lokalne dane i rozpocząć pierwsze uruchomienie od nowa? Bez kopii zapasowej nie da się ich odzyskać.")) {
+        return;
+      }
+      try {
+        await api("/api/setup/reset", { method: "POST", body: "{}" });
+        setFlash("Usunięto lokalne dane. Ustaw jednostkę i nowe hasło.");
+        await bootApp();
+      } catch (error) {
+        setFlash("", error.message);
+        render();
+      }
+    });
+  }
 }
 
 function navHtml() {

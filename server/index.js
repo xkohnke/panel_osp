@@ -71,6 +71,11 @@ function sendError(res, error, status = 400) {
   res.status(status).json({ error: error.message || String(error) });
 }
 
+function isLocalRequest(req) {
+  const address = String(req.socket.remoteAddress || "");
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+
 function memberPublic(member) {
   return member;
 }
@@ -175,6 +180,8 @@ app.get("/api/status", (req, res) => {
   const meta = store.readMeta();
   res.json({
     initialized: store.isInitialized(),
+    vaultPresent: store.vaultPresent(),
+    canReset: isLocalRequest(req),
     unlocked: store.isUnlocked() && sessions.has(parseCookies(req.headers.cookie).osp_session),
     unitName: store.isUnlocked() ? store.state.unitName : meta.unitName,
     ...iconStatus(),
@@ -208,6 +215,18 @@ app.post("/api/unlock", (req, res) => {
   } catch (error) {
     sendError(res, error, 401);
   }
+});
+
+app.post("/api/setup/reset", (req, res) => {
+  if (!isLocalRequest(req)) {
+    res.status(403).json({ error: "Reset danych jest możliwy tylko na komputerze jednostki." });
+    return;
+  }
+  sessions.clear();
+  store.reset();
+  clearPublicIcon(DATA_DIR);
+  res.setHeader("Set-Cookie", "osp_session=; HttpOnly; Path=/; Max-Age=0");
+  res.json({ ok: true });
 });
 
 app.post("/api/lock", (req, res) => {
@@ -734,12 +753,15 @@ app.post("/api/backup/run", requireUnlock, (req, res) => {
   }
 });
 
-app.post("/api/backup/restore", requireUnlock, upload.single("backup"), (req, res) => {
+app.post("/api/backup/restore", upload.single("backup"), (req, res) => {
   try {
     if (!req.file) throw new Error("Wybierz plik kopii zapasowej.");
     const password = req.body.password || store.password;
+    if (!password) throw new Error("Podaj hasło kopii zapasowej.");
     store.importBackup(req.file.buffer, password);
     syncPublicIconFromState(DATA_DIR, store.state);
+    const token = createSession();
+    res.setHeader("Set-Cookie", `osp_session=${token}; HttpOnly; Path=/; SameSite=Lax`);
     res.json({ ok: true, unitName: store.state.unitName });
   } catch (error) {
     sendError(res, error);

@@ -37,6 +37,8 @@ a { color: var(--gold); }
   min-height: 100vh;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 16px;
   padding: 24px;
 }
 
@@ -57,6 +59,26 @@ a { color: var(--gold); }
   gap: 12px;
   align-items: center;
   margin-bottom: 18px;
+}
+
+.gate .brand {
+  align-items: flex-start;
+}
+
+.gate .brand > div:not(.brand-mark) {
+  flex: 1;
+  min-width: 0;
+}
+
+.gate .brand-mark {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+}
+
+.gate .brand h1 {
+  margin-bottom: 6px;
+  line-height: 1.2;
 }
 
 .brand-mark {
