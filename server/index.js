@@ -853,12 +853,24 @@ app.get(["/e/:code", "/czlonkowie", "/akcje", "/inwentarz", "/ustawienia"], (req
 
 function start() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  return app.listen(PORT, HOST, () => {
+  const server = app.listen(PORT, HOST, () => {
     const access = lanAccessInfo(PORT, "");
     console.log(`Panel OSP działa na:`);
     console.log(`  ${access.localUrl}`);
     access.lanUrls.forEach((url) => console.log(`  ${url}`));
   });
+  server.on("error", (error) => {
+    if (error && error.code === "EADDRINUSE") {
+      console.error(`Port ${PORT} jest już zajęty. Panel OSP może być już uruchomiony.`);
+      console.error(`Otwórz http://localhost:${PORT} albo zamknij poprzednie okno i uruchom aplikację ponownie.`);
+    } else {
+      console.error(error && error.message ? error.message : error);
+    }
+    if (require.main === module) {
+      process.exit(1);
+    }
+  });
+  return server;
 }
 
 if (require.main === module) {

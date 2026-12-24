@@ -175,9 +175,11 @@ async function applyUpdate(repoRoot, branch) {
   return gitStatus(repoRoot);
 }
 
+const RESTART_EXIT_CODE = 75;
+
 function scheduleRestart() {
   setTimeout(() => {
-    process.exit(0);
+    process.exit(RESTART_EXIT_CODE);
   }, 800);
 }
 
@@ -190,4 +192,5 @@ module.exports = {
   readLocalVersion,
   appVersionStatus,
   repoRoot: path.resolve(__dirname, ".."),
+  RESTART_EXIT_CODE,
 };

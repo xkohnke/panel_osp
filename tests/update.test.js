@@ -5,8 +5,8 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { execFileSync } = require("child_process");
-const { syncToRemote, readLocalVersion, appVersionStatus } = require("../server/update");
+const { execFileSync, spawn } = require("child_process");
+const { syncToRemote, readLocalVersion, appVersionStatus, RESTART_EXIT_CODE } = require("../server/update");
 
 function git(cwd, args) {
   return execFileSync("git", args, {
@@ -64,5 +64,114 @@ describe("update", () => {
     assert.equal(fs.readFileSync(path.join(local, "app.txt"), "utf8"), "two");
     assert.equal(fs.readFileSync(path.join(local, "data", "osp.vault"), "utf8"), "vault-bytes");
     assert.equal(git(local, ["rev-parse", "HEAD"]), git(remote, ["rev-parse", "HEAD"]));
+  });
+
+  it("asks the launcher to restart after an update", async () => {
+    const child = spawn(process.execPath, ["-e", "require('./server/update').scheduleRestart()"], {
+      cwd: path.resolve(__dirname, ".."),
+    });
+    const code = await new Promise((resolve, reject) => {
+      child.on("exit", resolve);
+      child.on("error", reject);
+    });
+    assert.equal(RESTART_EXIT_CODE, 75);
+    assert.equal(code, 75);
+  });
+
+  it("keeps the Windows launcher ready to restart after an update", () => {
+    const bat = fs.readFileSync(path.resolve(__dirname, "..", "start.bat"));
+    const text = bat.toString("utf8");
+    assert.equal(bat.includes(Buffer.from("\r\n")), true);
+    assert.equal(text.replace(/\r\n/g, "").includes("\n"), false);
+    assert.match(text, /if "%EXITCODE%"=="75"/);
+    assert.match(text, /goto run_server/);
+  });
+
+  it("relaunches the Linux starter after the update restart code", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "osp-start-"));
+    const bin = path.join(root, "bin");
+    const marker = path.join(root, "count");
+    fs.mkdirSync(bin);
+    fs.mkdirSync(path.join(root, "node_modules"));
+    fs.writeFileSync(marker, "0");
+    fs.writeFileSync(
+      path.join(bin, "node"),
+      `#!/usr/bin/env bash
+count=$(cat "${marker}")
+count=$((count + 1))
+echo "$count" > "${marker}"
+if [ "$count" -eq 1 ]; then
+  exit 75
+fi
+exit 0
+`
+    );
+    fs.chmodSync(path.join(bin, "node"), 0o755);
+    fs.copyFileSync(path.resolve(__dirname, "..", "start.sh"), path.join(root, "start.sh"));
+    const output = execFileSync("bash", [path.join(root, "start.sh")], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    });
+    assert.match(output, /Ponowne uruchamianie po aktualizacji/);
+    assert.equal(fs.readFileSync(marker, "utf8").trim(), "2");
+  });
+
+  it("prints a clear error when the panel port is already taken", async () => {
+    const port = 3796;
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "osp-port-"));
+    const env = { ...process.env, PORT: String(port), OSP_DATA_DIR: dataDir, OSP_NO_RESTART: "1" };
+    const first = spawn(process.execPath, ["server/index.js"], {
+      cwd: path.resolve(__dirname, ".."),
+      env,
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (error) reject(error);
+          else resolve();
+        };
+        const timer = setTimeout(() => finish(new Error("Serwer testowy nie wystartował.")), 5000);
+        const check = async () => {
+          if (settled) return;
+          try {
+            const response = await fetch(`http://127.0.0.1:${port}/api/status`);
+            if (response.ok) {
+              finish();
+              return;
+            }
+          } catch {
+            // Serwer jeszcze nie nasłuchuje.
+          }
+          setTimeout(check, 50);
+        };
+        first.on("exit", (code) => {
+          finish(new Error(`Pierwszy serwer zakończył się kodem ${code}.`));
+        });
+        check();
+      });
+
+      const second = spawn(process.execPath, ["server/index.js"], {
+        cwd: path.resolve(__dirname, ".."),
+        env,
+      });
+      let stderr = "";
+      second.stderr.on("data", (chunk) => {
+        stderr += chunk;
+      });
+      const code = await new Promise((resolve, reject) => {
+        second.on("exit", resolve);
+        second.on("error", reject);
+      });
+      assert.equal(code, 1);
+      assert.match(stderr, /Port 3796 jest już zajęty/);
+    } finally {
+      first.kill("SIGTERM");
+      await new Promise((resolve) => first.on("exit", resolve));
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 });
