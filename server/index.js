@@ -570,16 +570,11 @@ app.post("/api/failures", requireUnlock, (req, res) => {
     const reporterMemberId = Number(req.body.reporterMemberId);
     const reporter = store.state.members.find((entry) => entry.id === reporterMemberId);
     if (!reporter) throw new Error("Wskaż osobę zgłaszającą.");
-    const signature = String(req.body.signature || "").trim();
-    if (!signature) {
-      throw new Error("Zgłoszenie wymaga podpisu osoby zgłaszającej.");
-    }
     const failure = {
       id: store.nextId("failure"),
       inventoryId,
       description,
       reporterMemberId,
-      signature,
       createdAt: new Date().toISOString(),
       resolved: false,
     };
