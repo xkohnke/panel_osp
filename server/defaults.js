@@ -47,6 +47,7 @@ function emptyState(unitName) {
       logo: "",
       logoUpdatedAt: null,
       equivalentFormHtml: "",
+      equivalentTemplateVersion: 2,
     },
     counters: {
       member: 1,

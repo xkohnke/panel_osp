@@ -108,6 +108,10 @@ class Store {
     if (typeof this.state.settings.logo !== "string") this.state.settings.logo = "";
     if (!this.state.settings.logoUpdatedAt) this.state.settings.logoUpdatedAt = null;
     if (typeof this.state.settings.equivalentFormHtml !== "string") this.state.settings.equivalentFormHtml = "";
+    if (this.state.settings.equivalentTemplateVersion !== 2) {
+      this.state.settings.equivalentFormHtml = "";
+      this.state.settings.equivalentTemplateVersion = 2;
+    }
   }
 
   normalizeAssignments() {

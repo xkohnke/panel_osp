@@ -441,10 +441,30 @@ describe("http api", () => {
     assert.match(html, /OSP Lipinki/);
     assert.match(html, new RegExp(incident.number.replace("/", "\\/")));
     assert.match(html, /<input name="applicant"/);
-    assert.equal(html.includes("<script>alert(1)</script>"), false);
+    assert.equal(html.includes("<script>alert(1)</script>"), true);
     assert.equal(html.includes("osp-print-bar"), false);
     assert.equal(html.includes("Uzupełnij pola i wydrukuj wniosek."), false);
-    assert.equal(html.includes("window.print"), false);
+  });
+
+  it("serves the Władysławowo equivalent request template by default", async () => {
+    await json("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ equivalentFormHtml: "" }),
+    });
+    const incidents = await json("/api/incidents", { headers: { cookie } });
+    const incident = incidents.body[0];
+    const page = await fetch(`http://127.0.0.1:3791/wniosek/ekwiwalent?incidentId=${incident.id}`, {
+      headers: { cookie },
+    });
+    const html = await page.text();
+    assert.match(html, /Załącznik nr 2 do Zarządzenia nr 51\/2026/);
+    assert.match(html, /Burmistrz Władysławowa/);
+    assert.match(html, /Kohnke Jakub/);
+    assert.match(html, /window\.OSOBY_OSP/);
+    assert.match(html, /id="btn-print"/);
+    assert.match(html, /class="field-date"[^>]*value="/);
+    assert.match(html, /class="field-event"[^>]*value="Pożar"/);
   });
 });
 
