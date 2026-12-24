@@ -1,1 +1,47 @@
-# panel_osp
+# Panel OSP
+
+Aplikacja przeglądarkowa do zarządzania jednostką Ochotniczej Straży Pożarnej. Działa na jednym komputerze z Windows i jest dostępna z innych urządzeń w tej samej sieci lokalnej.
+
+## Uruchomienie na Windows
+
+1. Zainstaluj [Node.js LTS](https://nodejs.org).
+2. Sklonuj to repozytorium na komputer jednostki.
+3. Kliknij dwukrotnie `start.bat`.
+4. Przy pierwszym uruchomieniu ustaw nazwę jednostki i hasło szyfrujące dane.
+5. Na innych urządzeniach w tej samej sieci otwórz adres LAN pokazany w zakładce **Ustawienia**, np. `http://192.168.1.20:3780`.
+
+Jeśli Windows zapyta o zaporę, zezwól Node.js na dostęp do sieci prywatnej. Port domyślny to `3780`.
+
+## Funkcje
+
+- Ekran startowy: zbliżające się badania lekarskie, zadania i zgłoszenia awarii sprzętu
+- Ewidencja członków z kartą, zdjęciem, składką, szkoleniami i wyposażeniem
+- Akcje ratowniczo-gaśnicze z uczestnikami
+- Inwentarz z numerem identyfikacyjnym, kodem QR i możliwością przypisania jednego przedmiotu wielu osobom
+- Zgłoszenia usterek wymagające tekstowego podpisu osoby zgłaszającej
+- Szyfrowane dane, pobieranie kopii, przywracanie z pliku i backup do wskazanego folderu
+- Aktualizacja jednym kliknięciem z repozytorium GitHub
+
+Badania lekarskie mają na razie pole „ważne do”. Szczegółowy obieg badań oraz osobna zakładka wyposażenia zostaną rozbudowane później.
+
+## Dane i kopie
+
+Dane są zapisywane w zaszyfrowanym pliku `data/osp.vault`. Hasło nie jest przechowywane. Bez hasła nie da się odczytać bazy ani kopii `.ospbak`.
+
+W **Ustawieniach** można:
+
+- pobrać kopię zapasową
+- przywrócić dane z wcześniej zapisanego pliku
+- wskazać folder, do którego aplikacja zapisze backup
+
+## Aktualizacja
+
+W **Ustawieniach** kliknij **Aktualizuj z GitHub**. Komputer musi mieć `git`, dostęp do repozytorium i uprawnienia do pobrania zmian. Po aktualizacji aplikacja uruchamia się ponownie.
+
+## Uruchomienie deweloperskie
+
+```bash
+npm install
+npm start
+npm test
+```
