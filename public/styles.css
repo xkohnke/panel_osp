@@ -17,6 +17,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
+html { scroll-padding-bottom: 84px; }
+#app { min-height: 100vh; display: flex; flex-direction: column; }
 body {
   font-family: "Segoe UI", "Trebuchet MS", sans-serif;
   background:
@@ -34,12 +36,13 @@ button { cursor: pointer; }
 a { color: var(--gold); }
 
 .gate {
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
   display: grid;
   place-items: center;
   align-content: center;
   gap: 16px;
-  padding: 24px;
+  padding: 24px 24px 36px;
 }
 
 .gate-card, .panel, .card, .list-pane, .detail-pane {
@@ -115,9 +118,39 @@ h1 { font-size: 1.6rem; }
 .muted { color: var(--muted); }
 
 .shell {
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 240px 1fr;
+}
+
+.app-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 22px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  background: rgba(18, 14, 12, 0.96);
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.app-footer a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.app-footer a:hover { text-decoration: underline; }
+
+.footer-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .nav {
@@ -143,7 +176,7 @@ h1 { font-size: 1.6rem; }
   background: var(--panel-2);
 }
 
-.main { padding: 22px; }
+.main { padding: 22px 22px 36px; }
 .topbar {
   display: flex;
   justify-content: space-between;

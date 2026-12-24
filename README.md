@@ -25,6 +25,7 @@ Jeśli Windows zapyta o zaporę, zezwól Node.js na dostęp do sieci prywatnej. 
 - Logo jednostki jako ikona aplikacji
 - Szyfrowane dane, pobieranie kopii, przywracanie z pliku i backup do wskazanego folderu
 - Aktualizacja jednym kliknięciem z repozytorium GitHub
+- Stopka z kontaktem i odnośnikiem do GitHuba
 
 Badania lekarskie mają na razie pole „ważne do”. Szczegółowy obieg badań oraz osobna zakładka wyposażenia zostaną rozbudowane później.
 
